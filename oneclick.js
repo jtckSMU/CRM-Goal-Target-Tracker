@@ -221,7 +221,7 @@ function suggest(k, p) {
     if (p.waiting) r.push("enquiry", "senddoc");
     if (/confirm|appointment/i.test(p.nextWhat || "")) r.push("apptconfirm");
     if (quiet >= 30 && p.stage !== "won") r.push("quiet");
-    r.push(...({ lead: lt ? ["nudge", "firstmeet"] : [{ Doorknock: "doorknock", Telemarketer: "aftertele", Referral: "referral" }[p.source] || "enquiry", "firstmeet"], catchup: ["firstmeet", "nudge"], appt: ["afterview", "aftermeet", "apptconfirm"], nego: ["offer", "sellerupdate"], won: ["checkin", "askintro"], lost: ["quiet", "checkback"] }[p.stage] || []));
+    r.push(...({ lead: lt ? ((p.hist || []).some(h => h.k === "sent") ? ["nudge", "firstmeet"] : ["firstmeet", "nudge"]) : [{ Doorknock: "doorknock", Telemarketer: "aftertele", Referral: "referral" }[p.source] || "enquiry", "firstmeet"], catchup: ["firstmeet", "nudge"], appt: ["afterview", "aftermeet", "apptconfirm"], nego: ["offer", "sellerupdate"], won: ["checkin", "askintro"], lost: ["quiet", "checkback"] }[p.stage] || []));
   }
   return [...new Set(r)].slice(0, 3);
 }
