@@ -11,7 +11,7 @@ A single-page sales tracker for a Singapore property agent, with eight tabs:
 - **Daily numbers:** log each day's activity and check whether you're on track.
 - **Conversion calculator:** works out your conversion rates for each lead-generation method.
 
-Files: `index.html` (page and core features), `oneclick.js` and `oneclick.css` (one-click features), `templates.js` (built-in messages).
+Files: `index.html` (page and core features), `oneclick.js` and `oneclick.css` (one-click features), `templates.js` (built-in messages), `theme.css` (purple, gold, brown and red theme).
 
 Open `index.html` in a browser. Data is saved in the browser's localStorage. On the claude.ai version, data also syncs privately to your Claude account.
 

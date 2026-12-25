@@ -1,43 +1,45 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Goal &amp; Target Tracker</title>
-<meta name="claude:search" content="A sales tracker and CRM for a property agent. It lists who to contact today with one-tap WhatsApp, message, call and log buttons, fills in message templates in English and Chinese, and runs a timed power hour. It also has a client pipeline, a recruitment board, a team page with birthdays, a scoreboard, targets, daily numbers and a conversion calculator. Blue and white, for phone and computer.">
+<meta name="claude:search" content="A sales tracker and CRM for a property agent. It lists who to contact today with one-tap WhatsApp, message, call and log buttons, fills in message templates in English and Chinese, and runs a timed power hour. It also has a client pipeline, a recruitment board, a team page with birthdays, a scoreboard, targets, daily numbers and a conversion calculator. Royal purple, gold, brown and red on ivory, for phone and computer.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
 /* Layout: one working column with three tabs: Targets (goal in, stage targets out), Daily numbers (log + on-track check), CRM (pipeline board / list). */
 :root {
-  --bg: #F1F7FC;
+  --bg: #FBF7EF;
   --surface: #FFFFFF;
-  --ink: #0F2A44;
-  --muted: #536C84;
-  --line: #D3E3F0;
-  --accent: #0B74B8;
-  --accent-soft: #DCEFFB;
-  --warm: #C9741F;
-  --warm-soft: #F7E7D4;
-  --danger: #B3402E;
-  --danger-soft: #F6DEDA;
-  --good: #23855A;
-  --good-soft: #DDF1E6;
-  --shade: rgba(15, 42, 68, .45);
+  --ink: #33200F;
+  --muted: #6F5B48;
+  --line: #EADFCB;
+  --accent: #6B2C8F;
+  --accent-soft: #F1E6F7;
+  --warm: #8A5522;
+  --warm-soft: #F4E5D2;
+  --danger: #BF262C;
+  --danger-soft: #FBE1DE;
+  --good: #7D5A00;
+  --good-soft: #FCF0C2;
+  --gold: #E3B52C;
+  --on-danger: #FFFFFF;
+  --shade: rgba(42, 16, 60, .5);
   --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0B1622; --surface: #122131; --ink: #E5EFF8; --muted: #93A9BE; --line: #23384D;
-    --accent: #4DB8EE; --accent-soft: #123852; --warm: #E9A15A; --warm-soft: #3A2A18;
-    --danger: #F08070; --danger-soft: #3D1E1A; --good: #5ACB92; --good-soft: #163527; --shade: rgba(0, 0, 0, .6);
+    --bg: #18101E; --surface: #231830; --ink: #F6EEDF; --muted: #BDABC0; --line: #42304F;
+    --accent: #CF9FEA; --accent-soft: #3B2350; --warm: #DDA063; --warm-soft: #3D2A19;
+    --danger: #FF8A80; --danger-soft: #471D22; --good: #EFCB56; --good-soft: #3F3313; --gold: #E3B52C; --on-danger: #2A0E10; --shade: rgba(0, 0, 0, .65);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0B1622; --surface: #122131; --ink: #E5EFF8; --muted: #93A9BE; --line: #23384D;
-  --accent: #4DB8EE; --accent-soft: #123852; --warm: #E9A15A; --warm-soft: #3A2A18;
-  --danger: #F08070; --danger-soft: #3D1E1A; --good: #5ACB92; --good-soft: #163527; --shade: rgba(0, 0, 0, .6);
+  --bg: #18101E; --surface: #231830; --ink: #F6EEDF; --muted: #BDABC0; --line: #42304F;
+  --accent: #CF9FEA; --accent-soft: #3B2350; --warm: #DDA063; --warm-soft: #3D2A19;
+  --danger: #FF8A80; --danger-soft: #471D22; --good: #EFCB56; --good-soft: #3F3313; --gold: #E3B52C; --on-danger: #2A0E10; --shade: rgba(0, 0, 0, .65);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -327,6 +329,7 @@ dialog::backdrop { background: var(--shade); }
 @media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
 </style>
 <link rel="stylesheet" href="oneclick.css">
+<link rel="stylesheet" href="theme.css">
 <script>try { if (localStorage.getItem("gtt-lock-v1")) document.documentElement.classList.add("locked"); } catch (e) {}</script>
 
 <div class="wrap">
@@ -338,7 +341,8 @@ dialog::backdrop { background: var(--shade); }
     </div>
     <img class="logo-jt" src="jt-logo.png" alt="JT">
   </div>
-  <header>
+  <header class="hero">
+    <svg class="tower" viewBox="84 0 180 270" fill="none" aria-hidden="true"><defs><linearGradient id="gd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F8DD78"/><stop offset="1" stop-color="#C08A1E"/></linearGradient></defs><g fill="url(#gd)"><path d="M97 270V90l13-9v189zM110 270V43l83-41 30 28v160l-9-5V36l-23-21-69 35v220z"/><path d="M130 52l8-4v116l-8-8zM145 45l8-4v148l-8-8zM160 37l8-4v128l-8 12z"/><path d="M168 163l93 49v58h-93zM177 180v11l76 30v-3zM177 200v10l76 24v-8zM177 219v9l76 19v-7zM177 237v9l76 14v-7z" fill-rule="evenodd"/></g></svg>
     <div class="eyebrow">Sales process · Singapore property</div>
     <h1>Goal &amp; Target Tracker</h1>
     <p class="lede">Pen down your numbers for every step of the sales process: leads, catch-ups, appointments and closings. Log what you actually do each day, and keep every client in the CRM so no follow-up slips.</p>

@@ -466,17 +466,17 @@ const loadImg = s => new Promise(r => { const i = new Image(); i.onload = () => 
 async function drawCard(noLogo) {
   const c = document.createElement("canvas"); c.width = 1080; c.height = 1350; const x = c.getContext("2d"), pr = P(), name = $("bcName").value.trim() || "you", F = '"Bricolage Grotesque","Segoe UI",sans-serif', B = '"IBM Plex Sans","Segoe UI",sans-serif';
   try { await document.fonts.load(`700 100px ${F}`); } catch (e) {}
-  const g = x.createLinearGradient(0, 0, 0, 1350); g.addColorStop(0, "#0B3A63"); g.addColorStop(1, "#0B74B8"); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
-  [["#E9A15A", 250, 300, 105], ["#DCEFFB", 455, 215, 125], ["#C9741F", 660, 320, 100], ["#7CC4EC", 850, 230, 115]].forEach(([col, X, Y, r]) => { // balloons
+  const g = x.createLinearGradient(0, 0, 0, 1350); g.addColorStop(0, "#3B1457"); g.addColorStop(1, "#7A379F"); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+  [["#F0C93A", 250, 300, 105], ["#C9302F", 455, 215, 125], ["#9A6330", 660, 320, 100], ["#B77AD6", 850, 230, 115]].forEach(([col, X, Y, r]) => { // balloons
     x.strokeStyle = "rgba(255,255,255,.45)"; x.lineWidth = 3; x.beginPath(); x.moveTo(X, Y + r * 1.2); x.bezierCurveTo(X - 40, Y + r + 140, 580, 520, 545, 640); x.stroke();
     x.fillStyle = col; x.beginPath(); x.ellipse(X, Y, r, r * 1.2, 0, 0, 7); x.fill(); x.beginPath(); x.moveTo(X - 14, Y + r * 1.2 + 16); x.lineTo(X + 14, Y + r * 1.2 + 16); x.lineTo(X, Y + r * 1.15); x.fill();
     x.fillStyle = "rgba(255,255,255,.35)"; x.beginPath(); x.ellipse(X - r * .35, Y - r * .45, r * .16, r * .3, .5, 0, 7); x.fill(); });
-  for (let i = 0; i < 46; i++) { x.fillStyle = ["#E9A15A", "#DCEFFB", "#FFFFFF", "#C9741F"][i % 4]; x.save(); x.translate((i * 397) % 1080, (i * 211) % 660); x.rotate(i); x.fillRect(-7, -3, 14, 6); x.restore(); }
+  for (let i = 0; i < 46; i++) { x.fillStyle = ["#F0C93A", "#E4574F", "#FFF9EC", "#B77AD6"][i % 4]; x.save(); x.translate((i * 397) % 1080, (i * 211) % 660); x.rotate(i); x.fillRect(-7, -3, 14, 6); x.restore(); }
   x.textAlign = "center"; x.fillStyle = "#fff"; x.font = `500 62px ${B}`; x.fillText("Happy birthday,", 540, 760);
-  let s = 170; do { x.font = `700 ${s}px ${F}`; s -= 6; } while (x.measureText(name).width > 940 && s > 40); x.fillStyle = "#FFD9A8"; x.fillText(name, 540, 920);
+  let s = 170; do { x.font = `700 ${s}px ${F}`; s -= 6; } while (x.measureText(name).width > 940 && s > 40); x.fillStyle = "#F8DD78"; x.fillText(name, 540, 920);
   x.fillStyle = "#fff"; x.font = `400 40px ${B}`; const wish = $("bcWish").value.trim(), words = /[\u4e00-\u9fff]/.test(wish) ? [...wish] : wish.split(/(?<=\s)/); let ln = "", y = 1005; for (const w of words) { if (x.measureText(ln + w).width > 860) { x.fillText(ln.trim(), 540, y); y += 54; ln = w; } else ln += w; } x.fillText(ln.trim(), 540, y);
   x.fillStyle = "#fff"; x.fillRect(0, 1190, 1080, 160); const lg = noLogo ? null : await loadImg("jt-logo.png"); let tx = 60; if (lg) { const h = 120, w = lg.width / lg.height * h; x.drawImage(lg, 50, 1210, w, h); tx = 80 + w; }
-  x.textAlign = "left"; x.fillStyle = "#0F2A44"; x.font = `700 38px ${F}`; x.fillText(pr.name, tx, 1262); x.font = `400 27px ${B}`; x.fillStyle = "#536C84"; x.fillText([pr.agency, pr.cea && `CEA Reg. No. ${pr.cea}`, pr.phone].filter(Boolean).join("  ·  "), tx, 1304);
+  x.textAlign = "left"; x.fillStyle = "#33200F"; x.font = `700 38px ${F}`; x.fillText(pr.name, tx, 1262); x.font = `400 27px ${B}`; x.fillStyle = "#6F5B48"; x.fillText([pr.agency, pr.cea && `CEA Reg. No. ${pr.cea}`, pr.phone].filter(Boolean).join("  ·  "), tx, 1304);
   try { $("bcImg").src = c.toDataURL("image/png"); bc.blob = await new Promise(r => c.toBlob(r, "image/png")); } catch (e) { if (!noLogo) return drawCard(true); }
 }
 
