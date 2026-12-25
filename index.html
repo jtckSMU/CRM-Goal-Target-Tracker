@@ -746,8 +746,8 @@ dialog::backdrop { background: var(--shade); }
       <div><label class="lbl" for="rNextWhat">Follow-up action</label><input class="inp" id="rNextWhat" autocomplete="off" placeholder="e.g. Invite to career talk"></div>
       <div><label class="lbl" for="rBday">Birthday</label><input class="inp" type="date" id="rBday"></div>
       <div class="full" id="rActs"></div>
-      <div class="full"><label class="lbl" for="rNotes">Notes</label><textarea class="inp" id="rNotes"></textarea></div>
       <div class="full" id="rHist"></div>
+      <div class="full"><label class="lbl" for="rNotes">Notes</label><textarea class="inp" id="rNotes"></textarea></div>
     </div>
     <div class="dlg-foot">
       <button class="btn danger" type="button" id="rDelete">Delete recruit</button>
@@ -784,8 +784,9 @@ dialog::backdrop { background: var(--shade); }
 <dialog id="phdlg" aria-labelledby="phTitle"><div class="dlg ph"><div class="dlg-head"><b id="phTitle">Power hour</b><button class="xbtn" type="button" aria-label="Close" data-x>×</button></div><div id="phBody" style="display:grid;gap:16px"></div></div></dialog>
 <dialog id="tmdlg" aria-labelledby="tmTitle"><div class="dlg"><div class="dlg-head"><div><h2 id="tmTitle"></h2></div><button class="xbtn" type="button" aria-label="Close" data-x>×</button></div>
   <div class="photo-row"><img id="tmPic" alt="" hidden><label class="btn">Choose photo<input type="file" id="tmFile" accept="image/*" class="sr"></label><button class="linkbtn" id="tmPicDel" type="button" hidden>Remove photo</button></div>
+  <div id="tmHist"></div>
   <div class="form-grid" style="margin:0"><div><label class="lbl" for="tmName">Name</label><input class="inp" id="tmName" autocomplete="off" ></div><div><label class="lbl" for="tmRole">Role</label><input class="inp" id="tmRole" autocomplete="off" placeholder="e.g. Associate Advisor"></div><div><label class="lbl" for="tmPhone">Mobile</label><input class="inp" id="tmPhone" autocomplete="off" inputmode="tel"></div><div><label class="lbl" for="tmCea">CEA Reg. No.</label><input class="inp" id="tmCea" autocomplete="off" ></div><div><label class="lbl" for="tmJoined">Joined</label><input class="inp" id="tmJoined" autocomplete="off" type="date"></div><div><label class="lbl" for="tmBday">Birthday</label><input class="inp" id="tmBday" autocomplete="off" type="date"></div><div class="full"><label class="lbl" for="tmEmail">Company email</label><input class="inp" id="tmEmail" type="email" autocomplete="off"></div><div class="full"><label class="lbl" for="tmAddr">Address</label><input class="inp" id="tmAddr" autocomplete="off"></div><div class="full"><label class="lbl" for="tmNotes">Notes</label><textarea class="inp" id="tmNotes"></textarea></div></div>
-  <p class="err" id="tmErr" hidden></p><div id="tmHist"></div>
+  <p class="err" id="tmErr" hidden></p>
   <div class="dlg-foot"><button class="btn danger" id="tmDel" type="button">Remove</button><button class="btn primary" id="tmSave" type="button">Save</button></div></div></dialog>
 <dialog id="tedlg" aria-labelledby="teTitle"><div class="dlg"><div class="dlg-head"><div><h2 id="teTitle"></h2></div><button class="xbtn" type="button" aria-label="Close" data-x>×</button></div>
   <div class="form-grid" style="margin:0"><div><label class="lbl" for="teName">Name</label><input class="inp" id="teName" autocomplete="off" ></div><div><label class="lbl" for="teCat">Type</label><select class="inp" id="teCat"><option value="reply">Reply</option><option value="personal">Personal</option><option value="marketing">Marketing</option><option value="recruit">Recruit</option></select></div><div class="full"><label class="lbl" for="teWhen">When to use it</label><input class="inp" id="teWhen" autocomplete="off"></div></div>
@@ -1886,7 +1887,7 @@ function openRecruit(id) {
   $("rName").value = r.name || ""; $("rPhone").value = r.phone || ""; $("rGot").value = r.created || todayIso();
   $("rStage").value = r.stage || "prospect"; $("rSource").value = r.source || ""; $("rNow").value = r.now || "";
   $("rNext").value = r.next || ""; $("rNextWhat").value = r.nextWhat || ""; $("rNotes").value = r.notes || "";
-  $("rBday").value = r.bday || ""; $("rActs").innerHTML = rEditing && window.acts ? acts("rec", r) : ""; $("rHist").innerHTML = rEditing && window.acts ? histList(r) : "";
+  $("rBday").value = r.bday || ""; $("rActs").innerHTML = rEditing && window.acts ? acts("rec", r) : ""; $("rHist").innerHTML = rEditing && window.acts ? actBox("rec", r) : "";
   $("rNameErr").hidden = true; $("rDelete").hidden = !rEditing;
   $("rDelete").classList.remove("armed"); $("rDelete").textContent = "Delete recruit";
   $("rdlg").showModal(); $("rName").focus();
