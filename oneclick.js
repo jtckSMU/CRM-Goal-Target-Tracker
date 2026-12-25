@@ -239,7 +239,7 @@ function openMsg(k, id, tid) {
 const fieldsIn = t => [...new Set((t.match(/\{(\w+)\}/g) || []).map(x => x.slice(1, -1)))].filter(f => FIELDS[f]);
 const sysWords = (pr, zh) => ({ me: pr.call, agency: pr.agency, cea: pr.cea, intro: zh ? `我是 ${pr.agency} 的 ${pr.call}${pr.cea ? `（CEA 注册号 ${pr.cea}）` : ""}` : `${pr.call} from ${pr.agency} here${pr.cea ? ` (CEA Reg. No. ${pr.cea})` : ""}` });
 function msgText() {
-  const t = findTpl(mc.t), v = t.v[mc.v], pr = P(), src = (mc.zh && v[2]) || v[1];
+  const t = findTpl(mc.t), v = t.v[mc.v], pr = P(), src = (mc.zh && v[2]) || v[1] || v[2];
   const sys = sysWords(pr, mc.zh);
   let s = src.replace(/\{(\w+)\}/g, (m, f) => f in sys ? sys[f] : FIELDS[f] ? (mc.vals[f] || "").trim() || `[${FIELDS[f][0]}]` : m);
   const line = $("mLine").value.trim(); if (line) s += "\n" + line;
@@ -256,8 +256,8 @@ function drawMsg(fresh) {
   $("mSug").innerHTML = sug.slice(0, 3).map(i => findTpl(i)).filter(Boolean).map(x => `<button type="button" class="tpl-card" data-t="${esc(x.id)}" aria-pressed="${x.id === t.id}"><b>${esc(x.name)}</b><span>${esc(x.when)}</span></button>`).join("");
   $("mAll").innerHTML = Object.entries(CATS).map(([c, [n]]) => `<optgroup label="${n}">${allTpl().filter(x => x.cat === c).map(x => `<option value="${esc(x.id)}"${x.id === t.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</optgroup>`).join("");
   $("mVar").innerHTML = t.v.map((v, i) => `<button type="button" data-v="${i}" aria-pressed="${i === mc.v}">${esc(v[0])}</button>`).join("");
-  const hasZh = !!t.v[mc.v][2]; if (!hasZh) mc.zh = false;
-  $("mLang").innerHTML = `<button type="button" data-z="" aria-pressed="${!mc.zh}">EN</button><button type="button" data-z="1" aria-pressed="${mc.zh}"${hasZh ? "" : " disabled"}>中文</button>`;
+  const hasZh = !!t.v[mc.v][2]; if (!hasZh) mc.zh = false; else if (!t.v[mc.v][1]) mc.zh = true;
+  $("mLang").innerHTML = `<button type="button" data-z="" aria-pressed="${!mc.zh}"${t.v[mc.v][1] ? "" : " disabled"}>EN</button><button type="button" data-z="1" aria-pressed="${mc.zh}"${hasZh ? "" : " disabled"}>中文</button>`;
   const need = fieldsIn((mc.zh && t.v[mc.v][2]) || t.v[mc.v][1]);
   need.forEach(f => { if (!mc.own[f]) mc.vals[f] = FIELDS[f][2](p, mc.zh, mc.k) || ""; });
   $("mFields").innerHTML = need.map(f => `<label>${FIELDS[f][0]}<input class="inp" id="mf-${f}" data-f="${f}" autocomplete="off" value="${esc(mc.vals[f])}"><small class="hint">${FIELDS[f][1]}</small></label>`).join("");
@@ -427,11 +427,26 @@ function renderTpl() {
 function openTplEdit(id) {
   tpEd = id ? clone(findTpl(id)) : { id: "", cat: "reply", name: "", when: "", v: [["Version 1", "Hi {name}, ", ""]] };
   $("teTitle").textContent = id ? "Edit template" : "New template"; $("teName").value = tpEd.name; $("teWhen").value = tpEd.when; $("teCat").value = tpEd.cat;
-  $("teErr").hidden = true; drawTplV(); $("teAlt").hidden = !id || (TEMPLATES.some(t => t.id === id) && !tpl.edits[id]); $("teAlt").textContent = TEMPLATES.some(t => t.id === id) ? "Reset to original" : "Delete template"; $("tedlg").showModal();
+  if (id) tpEd.v.forEach(v => { v[1] = v[1] || null; v[2] = v[2] || null; });
+  teLast = null; $("teErr").hidden = true; drawTplV(); $("teAlt").hidden = !id || (TEMPLATES.some(t => t.id === id) && !tpl.edits[id]); $("teAlt").textContent = TEMPLATES.some(t => t.id === id) ? "Reset to original" : "Delete template"; $("tedlg").showModal();
 }
-const drawTplV = () => { $("teV").innerHTML = tpEd.v.map((v, i) => `<div style="display:grid;gap:8px"><input class="inp" id="te-n${i}" data-i="${i}" data-j="0" value="${esc(v[0])}" aria-label="Name of version ${i + 1}"><textarea class="inp" id="te-e${i}" data-i="${i}" data-j="1" aria-label="English, version ${i + 1}" placeholder="English">${esc(v[1])}</textarea><textarea class="inp" id="te-z${i}" data-i="${i}" data-j="2" aria-label="Chinese, version ${i + 1}" placeholder="中文 (optional)">${esc(v[2] || "")}</textarea></div>`).join(""); };
+// In the editor, null means "no box for this language"; an empty string is an empty box.
+let teLast = null;
+const teX = (i, j, what) => `<button type="button" class="tx" data-del="${i}" data-j="${j}" aria-label="Remove ${esc(what)}" title="Remove">×</button>`;
+function drawTplV() {
+  const many = tpEd.v.length > 1;
+  $("teV").innerHTML = tpEd.v.map((v, i) => `<div class="te-ver"><div class="te-box"><input class="inp" id="te-n${i}" data-i="${i}" data-j="0" value="${esc(v[0])}" aria-label="Name of version ${i + 1}">${many ? teX(i, 0, "version " + v[0]) : ""}</div>${[[1, "e", "English"], [2, "z", "中文"]].map(([j, c, l]) =>
+    v[j] == null ? `<button type="button" class="linkbtn" data-put="${i}" data-j="${j}">+ Add ${l}</button>` : `<div class="te-box"><textarea class="inp" id="te-${c}${i}" data-i="${i}" data-j="${j}" aria-label="${l}, version ${i + 1}" placeholder="${l}">${esc(v[j])}</textarea>${teX(i, j, l + " message, " + v[0])}</div>`).join("")}</div>`).join("");
+  $("teGone").hidden = !teLast; if (teLast) $("teGoneT").textContent = teLast.msg;
+}
+function teRemove(i, j) {
+  const v = tpEd.v[i], before = clone(tpEd.v), whole = !j || (v[3 - j] == null && tpEd.v.length > 1); // its last message goes: drop the version too
+  if (whole) tpEd.v.splice(i, 1); else v[j] = null;
+  teLast = { v: before, msg: whole ? `Removed “${v[0]}”.` : `Removed the ${j === 1 ? "English" : "中文"} message in “${v[0]}”.` };
+  $("teErr").hidden = true; drawTplV();
+}
 function saveTplEdit() {
-  const name = $("teName").value.trim(), v = tpEd.v.filter(x => x[1].trim()); if (!name || !v.length) { $("teErr").hidden = false; return; }
+  const name = $("teName").value.trim(), v = tpEd.v.map(x => [x[0].trim() || "Message", (x[1] || "").trim(), (x[2] || "").trim()]).filter(x => x[1] || x[2]); if (!name || !v.length) { $("teErr").hidden = false; return; }
   const d = { name, when: $("teWhen").value.trim(), cat: $("teCat").value, v };
   if (TEMPLATES.some(t => t.id === tpEd.id)) tpl.edits[tpEd.id] = d;
   else if (tpEd.id) tpl.custom = tpl.custom.map(t => t.id === tpEd.id ? { id: t.id, ...d } : t); else tpl.custom.push({ id: "c" + uid(), ...d });
@@ -440,7 +455,7 @@ function saveTplEdit() {
 // View: every version of a template, to read or copy without choosing anyone.
 let tv = null;
 function openView(id) { const t = findTpl(id); if (!t) return; tv = { id, zh: false }; $("tvState").textContent = ""; drawView(); $("tvdlg").showModal(); $("tvdlg").scrollTop = 0; }
-function viewText(v) { const sys = sysWords(P(), tv.zh); return ((tv.zh && v[2]) || v[1]).replace(/\{(\w+)\}/g, (m, f) => f in sys ? sys[f] : FIELDS[f] ? `[${f === "name" ? "Name" : FIELDS[f][0]}]` : m); }
+function viewText(v) { const zh = !!v[2] && (tv.zh || !v[1]), sys = sysWords(P(), zh); return (zh ? v[2] : v[1]).replace(/\{(\w+)\}/g, (m, f) => f in sys ? sys[f] : FIELDS[f] ? `[${f === "name" ? "Name" : FIELDS[f][0]}]` : m); }
 function drawView() {
   const t = findTpl(tv.id), zh = t.v.some(v => v[2]);
   $("tvTitle").textContent = t.name; $("tvSub").textContent = [CATS[t.cat][0], t.when].filter(Boolean).join(" · ");
@@ -582,7 +597,9 @@ on("tpList", "click", e => { const u = e.target.closest("[data-use]"), d = e.tar
 on("tvLang", "click", e => { const b = e.target.closest("[data-z]"); if (b) { tv.zh = !!b.dataset.z; $("tvState").textContent = ""; drawView(); } });
 on("tvBody", "click", async e => { const b = e.target.closest("[data-copy]"); if (!b) return; try { await navigator.clipboard.writeText(viewText(findTpl(tv.id).v[+b.dataset.copy])); $("tvState").textContent = "Copied."; } catch (x) { $("tvState").textContent = "Copying is blocked here. Press and hold the message to copy it."; } });
 on("tvUse", "click", () => { $("tvdlg").close(); openPick(tv.id); }); on("tvEdit", "click", () => { $("tvdlg").close(); openTplEdit(tv.id); });
-on("teV", "input", e => { tpEd.v[+e.target.dataset.i][+e.target.dataset.j] = e.target.value; }); on("teAdd", "click", () => { tpEd.v.push([`Version ${tpEd.v.length + 1}`, "", ""]); drawTplV(); }); on("teSave", "click", saveTplEdit);
+on("teV", "input", e => { teLast = null; $("teGone").hidden = true; tpEd.v[+e.target.dataset.i][+e.target.dataset.j] = e.target.value; }); on("teV", "click", e => { const d = e.target.closest("[data-del]"), a = e.target.closest("[data-put]"); if (d) teRemove(+d.dataset.del, +d.dataset.j); else if (a) { const { put, j } = a.dataset; tpEd.v[+put][+j] = ""; drawTplV(); $((j === "1" ? "te-e" : "te-z") + put).focus(); } });
+on("teUndo", "click", () => { if (teLast) { tpEd.v = teLast.v; teLast = null; drawTplV(); } });
+on("teAdd", "click", () => { teLast = null; tpEd.v.push([`Version ${tpEd.v.length + 1}`, "", ""]); drawTplV(); }); on("teSave", "click", saveTplEdit);
 on("teAlt", "click", () => { if (TEMPLATES.some(t => t.id === tpEd.id)) delete tpl.edits[tpEd.id]; else tpl.custom = tpl.custom.filter(t => t.id !== tpEd.id); saveTpl(); $("tedlg").close(); renderTpl(); toast("Done."); });
 on("gmOpen", "click", openGame); on("gmSave", "click", () => { const t = parseNum($("gmTarget").value); if (!t || !$("gmStart").value || !($("gmEnd").value > $("gmStart").value)) { $("gmErr").hidden = false; return; } prof.game = { metric: $("gmMetric").value, target: t, start: $("gmStart").value, end: $("gmEnd").value }; saveProf(); $("gmdlg").close(); renderScore(); });
 on("gmYear", "click", () => { delete prof.game; saveProf(); $("gmdlg").close(); renderScore(); });

@@ -774,8 +774,8 @@ dialog::backdrop { background: var(--shade); }
 <dialog id="tedlg" aria-labelledby="teTitle"><div class="dlg"><div class="dlg-head"><div><h2 id="teTitle"></h2></div><button class="xbtn" type="button" aria-label="Close" data-x>×</button></div>
   <div class="form-grid" style="margin:0"><div><label class="lbl" for="teName">Name</label><input class="inp" id="teName" autocomplete="off" ></div><div><label class="lbl" for="teCat">Type</label><select class="inp" id="teCat"><option value="reply">Reply</option><option value="personal">Personal</option><option value="marketing">Marketing</option><option value="recruit">Recruit</option></select></div><div class="full"><label class="lbl" for="teWhen">When to use it</label><input class="inp" id="teWhen" autocomplete="off"></div></div>
   <p class="consent">These fill themselves in: {name} {listing} {topic} {slot1} {slot2} {when} {place} {event} {referrer} {doc} {recap} {nextstep} {intro} {me}</p>
-  <div id="teV" style="display:grid;gap:18px"></div><button class="linkbtn" id="teAdd" type="button" style="justify-self:start">Add another version</button>
-  <p class="err" id="teErr" hidden>Give it a name and at least one English message.</p>
+  <div id="teV" style="display:grid;gap:18px"></div><p class="consent" id="teGone" role="status" hidden><span id="teGoneT"></span> <button class="linkbtn" id="teUndo" type="button">Undo</button></p><button class="linkbtn" id="teAdd" type="button" style="justify-self:start">Add another version</button>
+  <p class="err" id="teErr" hidden>Give it a name and at least one message.</p>
   <div class="dlg-foot"><button class="btn danger" id="teAlt" type="button"></button><button class="btn primary" id="teSave" type="button">Save template</button></div></div></dialog>
 <dialog id="tvdlg" aria-labelledby="tvTitle"><div class="dlg"><div class="dlg-head"><div><h2 id="tvTitle"></h2><p class="sub" id="tvSub"></p></div><button class="xbtn" type="button" aria-label="Close" data-x>×</button></div>
   <div class="seg" id="tvLang" role="group" aria-label="Language" style="justify-self:start"></div>

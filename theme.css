@@ -47,3 +47,8 @@ h2 { font-size: 23px; }
 @media (max-width: 640px) { .tpl-row { grid-template-columns: minmax(0, 1fr); } }
 .view-msg { white-space: pre-wrap; margin-top: 6px; font-size: 15px; overflow-wrap: anywhere; } .mate-body dd a { color: var(--accent); }
 .mate-body .long { grid-column: 1 / -1; text-align: left; } .mate-body dt.long { margin-top: 5px; }
+/* Template editor: small cross on each message */
+.te-ver { display: grid; gap: 8px; justify-items: start; } .te-box { position: relative; width: 100%; } .te-box .inp { padding-right: 44px; display: block; }
+.tx { position: absolute; top: 3px; right: 4px; width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: 400 21px/1 var(--f-body); cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.tx:hover { color: var(--danger); background: var(--danger-soft); }
+.te-box textarea { field-sizing: content; }
