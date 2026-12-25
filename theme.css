@@ -43,3 +43,5 @@ h2 { font-size: 23px; }
 .stage.close .bar { background: var(--good-soft); border-color: var(--gold); } .stage.close .bar b { color: var(--good); }
 .seg button[aria-pressed="true"] { color: var(--accent); }
 .botnav button[aria-current="true"] { border-top-color: var(--gold); }
+.act.rm { color: var(--danger); } .act.rm:hover { border-color: var(--danger); }
+@media (max-width: 640px) { .tpl-row { grid-template-columns: minmax(0, 1fr); } }

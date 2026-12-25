@@ -210,8 +210,9 @@ const FIELDS = { // label, hint, how to guess it
 };
 const CATS = { reply: ["Reply", "good"], personal: ["Personal", "blue"], marketing: ["Marketing · DNC check", "bad"], recruit: ["Recruit", "warn"] };
 // Built-in templates with your own edits on top, then the ones you wrote.
-const allTpl = () => [...TEMPLATES.map(t => tpl.edits[t.id] ? { ...t, ...tpl.edits[t.id], edited: true } : t), ...tpl.custom];
-const findTpl = id => allTpl().find(t => t.id === id);
+// Removed ones are only hidden (tpl.hidden), so they can be brought back.
+const allTpl = all => [...TEMPLATES.map(t => tpl.edits[t.id] ? { ...t, ...tpl.edits[t.id], edited: true } : t), ...tpl.custom].filter(t => all || !tpl.hidden.includes(t.id));
+const findTpl = id => allTpl(true).find(t => t.id === id);
 function suggest(k, p) {
   const bd = bdayInfo(p), r = []; if (bd && bd.days === 0) r.push("bday");
   if (k === "team") r.push("teamcheck", "welcome", "bday");
@@ -223,12 +224,13 @@ function suggest(k, p) {
     if (quiet >= 30 && p.stage !== "won") r.push("quiet");
     r.push(...({ lead: lt ? ((p.hist || []).some(h => h.k === "sent") ? ["nudge", "firstmeet"] : ["firstmeet", "nudge"]) : [{ Doorknock: "doorknock", Telemarketer: "aftertele", Referral: "referral" }[p.source] || "enquiry", "firstmeet"], catchup: ["firstmeet", "nudge"], appt: ["afterview", "aftermeet", "apptconfirm"], nego: ["offer", "sellerupdate"], won: ["checkin", "askintro"], lost: ["quiet", "checkback"] }[p.stage] || []));
   }
-  return [...new Set(r)].slice(0, 3);
+  return [...new Set(r)].filter(i => findTpl(i) && !tpl.hidden.includes(i)).slice(0, 3);
 }
 let mc = null; // composer state: {k, id, t, v, zh, vals, edited}
 function openMsg(k, id, tid) {
   const p = person(k, id); if (!p) return;
-  mc = { k, id, t: tid || suggest(k, p)[0], v: 0, zh: p.lang === "zh", vals: {}, own: {}, edited: false };
+  if (!allTpl().length) return toast("You've removed every template. Bring some back in the Templates tab.");
+  mc = { k, id, t: (findTpl(tid) && tid) || suggest(k, p)[0] || allTpl()[0].id, v: 0, zh: p.lang === "zh", vals: {}, own: {}, edited: false };
   drawMsg(true); if (!$("mdlg").open) $("mdlg").showModal(); $("mdlg").scrollTop = 0;
 }
 const fieldsIn = t => [...new Set((t.match(/\{(\w+)\}/g) || []).map(x => x.slice(1, -1)))].filter(f => FIELDS[f]);
@@ -241,7 +243,7 @@ function msgText() {
   return s;
 }
 function drawMsg(fresh) {
-  const p = person(mc.k, mc.id); let t = findTpl(mc.t); if (!t) { mc.t = "nudge"; t = findTpl("nudge"); }
+  const p = person(mc.k, mc.id); let t = findTpl(mc.t); if (!t) { t = allTpl()[0]; if (!t) return $("mdlg").close(); mc.t = t.id; } // removed on another device
   if (!t.v[mc.v]) mc.v = 0;
   if (fresh) $("mLine").value = "";
   $("msTitle").textContent = p.name; $("mSub").textContent = [tel(p) || "No phone number yet", stageOf(mc.k, p)].filter(Boolean).join(" · ");
@@ -413,8 +415,10 @@ let tpCat = "all", tpEd = null;
 function renderTpl() {
   const q = $("tpQ").value.trim().toLowerCase(), L = allTpl().filter(t => (tpCat === "all" || t.cat === tpCat) && (!q || JSON.stringify([t.name, t.when, t.v]).toLowerCase().includes(q)));
   $("tpCount").textContent = `${allTpl().length} templates, most in English and 中文. Edit any of them, or write your own.`;
+  const gone = [...TEMPLATES, ...tpl.custom].filter(t => tpl.hidden.includes(t.id)).length;
+  $("tpGone").hidden = !gone; $("tpGoneN").textContent = `${gone} removed.`;
   $("tpCats").innerHTML = [["all", ["All"]], ...Object.entries(CATS)].map(([c, [n]]) => `<button type="button" class="chip" data-c="${c}" aria-pressed="${c === tpCat}">${n.split(" · ")[0]}</button>`).join("");
-  $("tpList").innerHTML = L.map(t => `<div class="tpl-row"><div><h3>${esc(t.name)}</h3><p>${esc(t.when)}</p><span class="pill ${CATS[t.cat][1]}">${CATS[t.cat][0]}</span> <span class="muted">${t.v.length} version${t.v.length > 1 ? "s" : ""}${t.edited ? " · edited by you" : ""}</span></div><div class="acts"><button type="button" class="act out" data-use="${esc(t.id)}">Use</button><button type="button" class="act" data-edit="${esc(t.id)}">Edit</button></div></div>`).join("") || `<p class="empty">No template matches.</p>`;
+  $("tpList").innerHTML = L.map(t => `<div class="tpl-row"><div><h3>${esc(t.name)}</h3><p>${esc(t.when)}</p><span class="pill ${CATS[t.cat][1]}">${CATS[t.cat][0]}</span> <span class="muted">${t.v.length} version${t.v.length > 1 ? "s" : ""}${t.edited ? " · edited by you" : ""}</span></div><div class="acts"><button type="button" class="act out" data-use="${esc(t.id)}">Use</button><button type="button" class="act" data-edit="${esc(t.id)}">Edit</button><button type="button" class="act rm" data-rm="${esc(t.id)}" aria-label="Remove ${esc(t.name)}">Remove</button></div></div>`).join("") || `<p class="empty">No template matches.</p>`;
 }
 function openTplEdit(id) {
   tpEd = id ? clone(findTpl(id)) : { id: "", cat: "reply", name: "", when: "", v: [["Version 1", "Hi {name}, ", ""]] };
@@ -428,6 +432,12 @@ function saveTplEdit() {
   if (TEMPLATES.some(t => t.id === tpEd.id)) tpl.edits[tpEd.id] = d;
   else if (tpEd.id) tpl.custom = tpl.custom.map(t => t.id === tpEd.id ? { id: t.id, ...d } : t); else tpl.custom.push({ id: "c" + uid(), ...d });
   saveTpl(); $("tedlg").close(); renderTpl(); toast("Template saved.");
+}
+function removeTpl(id) {
+  const t = findTpl(id); if (!t) return;
+  tpl.hidden.push(id); saveTpl(); renderTpl();
+  lastUndo = { restore: () => { tpl.hidden = tpl.hidden.filter(x => x !== id); saveTpl(); renderTpl(); } };
+  toast(`Removed “${t.name}”.`, true);
 }
 let pickTpl = "";
 function openPick(id) { pickTpl = id; $("pkQ").value = ""; drawPick(); $("pkdlg").showModal(); $("pkQ").focus(); }
@@ -547,8 +557,8 @@ on("recView", "click", e => { const b = e.target.closest("[data-v]"); if (b) { u
 on("tmSort", "click", e => { const b = e.target.closest("[data-v]"); if (b) { ui.teamSort = b.dataset.v; saveUi(); renderTeam(); } }); on("tmAdd", "click", () => openMate(null)); on("tmSave", "click", saveMate);
 on("tmFile", "change", e => { pickPhoto(e.target.files[0]); e.target.value = ""; }); on("tmPicDel", "click", () => { tPhoto = ""; drawPhoto(); });
 on("tmDel", "click", e => { const b = e.currentTarget; if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Click again to remove"; return; } const p = tEd; team = team.filter(x => x.id !== p.id); $("tmdlg").close(); saveKind("team"); lastUndo = { restore: () => { team.push(p); saveKind("team"); } }; toast(`Removed ${p.name}.`, true); });
-on("tpQ", "input", renderTpl); on("tpNew", "click", () => openTplEdit("")); on("tpCats", "click", e => { const b = e.target.closest("[data-c]"); if (b) { tpCat = b.dataset.c; renderTpl(); } });
-on("tpList", "click", e => { const u = e.target.closest("[data-use]"), d = e.target.closest("[data-edit]"); if (u) openPick(u.dataset.use); else if (d) openTplEdit(d.dataset.edit); }); on("pkQ", "input", drawPick);
+on("tpQ", "input", renderTpl); on("tpBack", "click", () => { tpl.hidden = []; saveTpl(); renderTpl(); toast("All templates are back."); }); on("tpNew", "click", () => openTplEdit("")); on("tpCats", "click", e => { const b = e.target.closest("[data-c]"); if (b) { tpCat = b.dataset.c; renderTpl(); } });
+on("tpList", "click", e => { const u = e.target.closest("[data-use]"), d = e.target.closest("[data-edit]"), x = e.target.closest("[data-rm]"); if (x) removeTpl(x.dataset.rm); else if (u) openPick(u.dataset.use); else if (d) openTplEdit(d.dataset.edit); }); on("pkQ", "input", drawPick);
 on("teV", "input", e => { tpEd.v[+e.target.dataset.i][+e.target.dataset.j] = e.target.value; }); on("teAdd", "click", () => { tpEd.v.push([`Version ${tpEd.v.length + 1}`, "", ""]); drawTplV(); }); on("teSave", "click", saveTplEdit);
 on("teAlt", "click", () => { if (TEMPLATES.some(t => t.id === tpEd.id)) delete tpl.edits[tpEd.id]; else tpl.custom = tpl.custom.filter(t => t.id !== tpEd.id); saveTpl(); $("tedlg").close(); renderTpl(); toast("Done."); });
 on("gmOpen", "click", openGame); on("gmSave", "click", () => { const t = parseNum($("gmTarget").value); if (!t || !$("gmStart").value || !($("gmEnd").value > $("gmStart").value)) { $("gmErr").hidden = false; return; } prof.game = { metric: $("gmMetric").value, target: t, start: $("gmStart").value, end: $("gmEnd").value }; saveProf(); $("gmdlg").close(); renderScore(); });

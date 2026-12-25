@@ -640,7 +640,7 @@ dialog::backdrop { background: var(--shade); }
   <div class="tab-panel" id="templates" role="tabpanel" aria-labelledby="tab-templates" hidden>
     <section class="panel"><div class="section-head"><div><h2>Templates</h2><p id="tpCount"></p></div><button class="btn primary" id="tpNew" type="button">+ New template</button></div>
       <input class="inp" id="tpQ" type="search" placeholder="Search words, names, occasions" aria-label="Search templates">
-      <div class="chips" id="tpCats" style="margin-top:12px" role="group" aria-label="Type"></div><div id="tpList"></div></section>
+      <div class="chips" id="tpCats" style="margin-top:12px" role="group" aria-label="Type"></div><p class="consent" id="tpGone" style="margin-top:12px" hidden><span id="tpGoneN"></span> <button class="linkbtn" id="tpBack" type="button">Bring them back</button></p><div id="tpList"></div></section>
   </div>
 
   <!-- ===================== SCOREBOARD ===================== -->
@@ -822,7 +822,7 @@ function store(k, v) { let ok = false; try { localStorage.setItem(k, JSON.string
 // Each key lives in one private document under data/users/<id>/ as { v: value, at: ms }.
 const SYNC = { "gtt-plan-v2": "plan", "gtt-log-v1": "log", "gtt-crm-v1": "crm", "gtt-ui-v1": "ui", "gtt-conv-v1": "conv", "gtt-rec-v1": "rec", "gtt-team-v1": "team", "gtt-tpl-v1": "tpl", "gtt-prof-v1": "prof" };
 const TKEY = "gtt-team-v1", TPKEY = "gtt-tpl-v1", PRKEY = "gtt-prof-v1";
-const fixTpl = v => ({ edits: (v && v.edits) || {}, custom: v && Array.isArray(v.custom) ? v.custom : [] });
+const fixTpl = v => ({ edits: (v && v.edits) || {}, custom: v && Array.isArray(v.custom) ? v.custom : [], hidden: v && Array.isArray(v.hidden) ? v.hidden : [] });
 let team = load(TKEY, []); if (!Array.isArray(team)) team = [];
 let tpl = fixTpl(load(TPKEY, null)), prof = load(PRKEY, {});
 let cloud = null, cloudOn = false, syncState = "connecting";
