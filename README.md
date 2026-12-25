@@ -16,3 +16,7 @@ Files: `index.html` (page and core features), `oneclick.js` and `oneclick.css` (
 Open `index.html` in a browser. Data is saved in the browser's localStorage. On the claude.ai version, data also syncs privately to your Claude account.
 
 Live version: https://claude.ai/artifact/Awy8Xm4X3ZVrWLCtytGRNX
+
+## Activity
+
+Every save of a client, recruit or team member goes through `audit()` in `oneclick.js`, which adds what changed to that person's history with the time. The Activity tab lists it all, with search and filters. Removed people are kept in `gtt-act-v1` (last 500).

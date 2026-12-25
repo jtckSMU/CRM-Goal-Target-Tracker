@@ -16,7 +16,8 @@ const KIND = { crm: "Client", rec: "Recruit", team: "Team" };
 // ---------------- People helpers ----------------
 const dayDiff = d => Math.round((fromIso(d) - today0()) / 864e5);
 const isTouch = h => !/^(Added as|Moved to)/.test(h.t || "");
-const lastTouch = p => (p.hist || []).filter(h => isTouch(h) && h.k !== "in").reduce((m, h) => h.d > m ? h.d : m, "");
+const SOFT = ["in", "open", "edit", "next", "new"]; // logged, but not a contact you made
+const lastTouch = p => (p.hist || []).filter(h => isTouch(h) && !SOFT.includes(h.k)).reduce((m, h) => h.d > m ? h.d : m, "");
 const ago = d => { const n = -dayDiff(d); return n <= 0 ? "today" : n === 1 ? "yesterday" : n < 60 ? `${n} days ago` : shortDate(fromIso(d)) + " " + fromIso(d).getFullYear(); };
 const tel = p => { let d = String(p.phone || "").replace(/\D/g, ""); if (d.length === 8) d = "65" + d; return d.length >= 10 ? "+" + d : ""; };
 const stageOf = (k, p) => k === "crm" ? stageName(p.stage) : k === "rec" ? (RSTAGES.find(s => s[0] === p.stage) || ["", ""])[1] : p.role || "Team";
@@ -99,7 +100,7 @@ function touchStats() {
   const [a, b] = periodRange("week"), f = iso(a), t = iso(b), T = todayIso();
   let today = 0, talks = 0, meets = 0;
   for (const [, p] of allPeople()) {
-    const h = (p.hist || []).filter(x => x.k && x.k !== "in");
+    const h = (p.hist || []).filter(x => x.k && !SOFT.includes(x.k));
     if (h.some(x => x.d === T)) today++;
     for (const x of h) if (x.d >= f && x.d <= t) { if (TALK.includes(x.k)) talks++; if (x.k === "appt") meets++; }
   }
@@ -128,6 +129,7 @@ function renderToday() {
   $("tdMore").hidden = shown.length <= 6; $("tdMore").textContent = showAllToday ? "Show fewer" : `Show ${shown.length - 6} more`;
   $("tdGlance").innerHTML = [["New leads this week", s.leads], ["Conversations", s.talks], ["Meetings set", s.meets], ["Overdue", crm.filter(c => { const d = dueInfo(c); return d && d.diff < 0; }).length + rec.filter(r => (rDue(r) || {}).cls === "overdue").length]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("");
   renderNav(list.length);
+  if (!$("activity").hidden) renderActivity();
 }
 
 // ---------------- Log an outcome (one tap) ----------------
@@ -139,6 +141,7 @@ const OUT = {
   appt: ["Meeting set", 1, "Confirm the appointment", "Meeting set"],
   met: ["We met / viewed", 2, "Send a recap and the next step", "Met"],
   in: ["They're waiting on me", 0, "Reply", "They messaged"],
+  coach: ["Coaching / training", null, "", "Coaching"], // team only
   no: ["Not interested", null, "", "Not interested"]
 };
 const UP = { // stage changes that follow from an outcome; never moves anyone backwards
@@ -149,6 +152,7 @@ function logTouch(k, id, out, o = {}) {
   const p = person(k, id); if (!p) return "";
   const before = clone(p), T = todayIso(), [, days, what, txt] = OUT[out];
   const note = (o.note || "").trim();
+  dropOpen(p);
   p.hist = [...(p.hist || []), { d: T, k: o.k || out, t: (o.text || txt) + (note ? ": " + note : "") }];
   if (out === "in") p.waiting = { d: T, text: note }; else delete p.waiting;
   if (k !== "team") {
@@ -174,10 +178,10 @@ function openLog(k, id, via) {
   const p = person(k, id); if (!p) return;
   logFor = [k, id]; logNext = "";
   $("lgTitle").textContent = p.name;
-  $("lgSub").textContent = via === "call" ? `Calling ${tel(p)}. How did it go?` : via === "wa" ? "WhatsApp is opening. How did it go?" : "What happened? One tap saves it.";
+  $("lgSub").textContent = via === "call" ? `Calling ${tel(p)}. How did it go?` : via === "wa" ? "WhatsApp is opening. How did it go?" : via === "mail" ? "Your email app is opening. How did it go?" : "What happened? One tap saves it.";
   $("lgNote").value = ""; $("lgDate").value = "";
   $("lgNextBox").hidden = k === "team";
-  $("lgOuts").innerHTML = Object.entries(OUT).filter(([o]) => k !== "team" || ["sent", "spoke", "noans", "met"].includes(o)).map(([o, v]) => `<button type="button" class="act ${o === "spoke" ? "go" : ""}" data-out="${o}">${v[0]}</button>`).join("");
+  $("lgOuts").innerHTML = Object.entries(OUT).filter(([o]) => k === "team" ? ["sent", "spoke", "noans", "met", "coach"].includes(o) : o !== "coach").map(([o, v]) => `<button type="button" class="act ${o === "spoke" ? "go" : ""}" data-out="${o}">${v[0]}</button>`).join("");
   drawLogChips(); if (!$("lgdlg").open) $("lgdlg").showModal();
 }
 const drawLogChips = () => { $("lgChips").innerHTML = CHIP.map(([n, l]) => `<button type="button" class="chip" data-n="${n}" aria-pressed="${String(n) === String(logNext) && !$("lgDate").value}">${l}</button>`).join(""); };
@@ -392,14 +396,14 @@ function renderTeam() {
   $("tmBdays").innerHTML = `<h3>Birthdays coming up</h3>` + bd.map(({ k, p, i }) => `<div class="bday-row"><div><b>${esc(p.name)}</b>${i.age ? ` turns ${i.age}` : ""}<br><span class="muted">${shortDate(i.date)} · ${i.days === 0 ? "today" : i.days === 1 ? "tomorrow" : `in ${i.days} days`} · ${KIND[k]}</span></div><div class="acts"><button type="button" class="act out" data-act="bmsg" data-k="${k}" data-id="${esc(p.id)}">Wish them</button><button type="button" class="act" data-act="card" data-k="${k}" data-id="${esc(p.id)}">Birthday card</button></div></div>`).join("");
   $("tmGrid").innerHTML = L.map(p => { const b = bdayInfo(p);
     return `<article class="mate"><div class="mate-pic">${/^data:image\//.test(p.photo || "") ? `<img src="${esc(p.photo)}" alt="">` : esc(initials(p.name))}${b && b.days === 0 ? "<em>Birthday today</em>" : p.joined && dayDiff(p.joined) > 0 ? "<em>Joining</em>" : ""}</div><div class="mate-body"><div><h3><button type="button" class="namebtn" data-act="open" data-k="team" data-id="${esc(p.id)}">${esc(p.name)}</button></h3><p class="role">${esc(p.role || "")}</p></div>
-      <dl>${p.joined ? `<dt>Joined</dt><dd>${shortDate(fromIso(p.joined))} ${fromIso(p.joined).getFullYear()} · ${since(p.joined)}</dd>` : ""}${b ? `<dt>Birthday</dt><dd>${shortDate(b.date)} · ${b.days ? `in ${b.days} days` : "today"}</dd>` : ""}${p.cea ? `<dt>CEA</dt><dd>${esc(p.cea)}</dd>` : ""}${p.phone ? `<dt>Mobile</dt><dd>${esc(p.phone)}</dd>` : ""}${p.email ? `<dt class="long">Email</dt><dd class="long"><a href="mailto:${esc(p.email)}">${esc(p.email)}</a></dd>` : ""}${p.address ? `<dt class="long">Address</dt><dd class="long">${esc(p.address)}</dd>` : ""}</dl>${acts("team", p, { sm: 1 })}</div></article>`; }).join("") || `<p class="empty">No one here yet. When a recruit reaches Joined, one tap on the board adds them.</p>`;
+      <dl>${p.joined ? `<dt>Joined</dt><dd>${shortDate(fromIso(p.joined))} ${fromIso(p.joined).getFullYear()} · ${since(p.joined)}</dd>` : ""}${b ? `<dt>Birthday</dt><dd>${shortDate(b.date)} · ${b.days ? `in ${b.days} days` : "today"}</dd>` : ""}${p.cea ? `<dt>CEA</dt><dd>${esc(p.cea)}</dd>` : ""}${p.phone ? `<dt>Mobile</dt><dd>${esc(p.phone)}</dd>` : ""}${p.email ? `<dt class="long">Email</dt><dd class="long"><a href="mailto:${esc(p.email)}" data-act="mail" data-k="team" data-id="${esc(p.id)}">${esc(p.email)}</a></dd>` : ""}${p.address ? `<dt class="long">Address</dt><dd class="long">${esc(p.address)}</dd>` : ""}</dl>${acts("team", p, { sm: 1 })}</div></article>`; }).join("") || `<p class="empty">No one here yet. When a recruit reaches Joined, one tap on the board adds them.</p>`;
 }
 function openMate(id) {
   tEd = id ? person("team", id) : null; const p = tEd || {}; tPhoto = p.photo || "";
   $("tmTitle").textContent = tEd ? p.name : "New team member"; $("tmErr").hidden = true;
   [["tmName", "name"], ["tmRole", "role"], ["tmPhone", "phone"], ["tmCea", "cea"], ["tmJoined", "joined"], ["tmBday", "bday"], ["tmNotes", "notes"], ["tmEmail", "email"], ["tmAddr", "address"]].forEach(([i, f]) => { $(i).value = p[f] || ""; });
   $("tmDel").hidden = !tEd; $("tmDel").classList.remove("armed"); $("tmDel").textContent = "Remove"; drawPhoto();
-  $("tmHist").textContent = (p.hist || []).slice(-5).reverse().map(h => `${shortDate(fromIso(h.d))}: ${h.t}`).join(" · "); $("tmdlg").showModal();
+  $("tmHist").innerHTML = tEd ? histList(p) : ""; $("tmdlg").showModal();
 }
 const drawPhoto = () => { $("tmPic").hidden = !tPhoto; if (tPhoto) $("tmPic").src = tPhoto; $("tmPicDel").hidden = !tPhoto; };
 function pickPhoto(file) { // shrink to a small portrait (about 15 KB) so the whole team fits in the synced data
@@ -469,11 +473,81 @@ function removeTpl(id) {
   toast(`Removed “${t.name}”.`, true);
 }
 let pickTpl = "";
-function openPick(id) { pickTpl = id; $("pkQ").value = ""; drawPick(); $("pkdlg").showModal(); $("pkQ").focus(); }
+function openPick(id) { pickTpl = id; $("pkTitle").textContent = id ? "Who is it for?" : "Who was it with?"; $("pkQ").value = ""; drawPick(); $("pkdlg").showModal(); $("pkQ").focus(); }
 function drawPick() {
-  const q = $("pkQ").value.trim().toLowerCase(), rc = findTpl(pickTpl).cat === "recruit";
-  const L = [...(rc ? [] : crm.map(p => ["crm", p])), ...rec.map(p => ["rec", p]), ...team.map(p => ["team", p]), ...(rc ? crm.map(p => ["crm", p]) : [])].filter(([, p]) => p.consent !== "stop" && (!q || p.name.toLowerCase().includes(q))).slice(0, 30);
-  $("pkList").innerHTML = L.map(([k, p]) => `<button type="button" class="act" data-act="usetpl" data-k="${k}" data-id="${esc(p.id)}">${esc(p.name)}<span class="muted">&nbsp;· ${esc(stageOf(k, p))}</span></button>`).join("") || `<p class="empty">No one matches.</p>`;
+  const q = $("pkQ").value.trim().toLowerCase(), rc = !!pickTpl && findTpl(pickTpl).cat === "recruit";
+  const L = [...(rc ? [] : crm.map(p => ["crm", p])), ...rec.map(p => ["rec", p]), ...team.map(p => ["team", p]), ...(rc ? crm.map(p => ["crm", p]) : [])].filter(([, p]) => (!pickTpl || p.consent !== "stop") && (!q || p.name.toLowerCase().includes(q))).slice(0, 30);
+  $("pkList").innerHTML = L.map(([k, p]) => `<button type="button" class="act" data-act="${pickTpl ? "usetpl" : "picklog"}" data-k="${k}" data-id="${esc(p.id)}">${esc(p.name)}<span class="muted">&nbsp;· ${esc(stageOf(k, p))}</span></button>`).join("") || `<p class="empty">No one matches.</p>`;
+}
+
+// ---------------- Activity ----------------
+// Every save of clients, recruits or team passes through audit(), which adds whatever changed to that person's own history.
+const AUD = { "gtt-crm-v1": ["crm", "Added"], "gtt-rec-v1": ["rec", "Added"], "gtt-team-v1": ["team", "Added to My Team"] };
+const LABEL = { name: "name", phone: "phone", email: "email", source: "source", type: "deal type", prop: "property", notes: "notes", bday: "birthday", consent: "consent", hot: "hot lead", created: "date", now: "current job", role: "role", cea: "CEA number", joined: "joined date", address: "address", photo: "photo" };
+const RKEYS = ["gtt-crm-v1", "gtt-rec-v1", TKEY];
+let seen = {}, skipAudit = false;
+function auditSnap() { for (const key of RKEYS) seen[key] = new Map(listOf(AUD[key][0]).map(p => [p.id, clone(p)])); }
+function auditSkip() { skipAudit = true; queueMicrotask(() => { skipAudit = false; }); } // undo and restore put things back; they aren't new activity
+function audit(key) {
+  if (!AUD[key]) return;
+  const [k, added] = AUD[key], L = listOf(k), was = seen[key] || new Map(), d = todayIso(), at = Date.now(), here = new Set(L.map(p => p.id));
+  if (skipAudit) {
+    const n = act.length; act = act.filter(x => !here.has(x.pid)); // brought back by undo
+    seen[key] = new Map(L.map(p => [p.id, clone(p)])); if (act.length !== n) store(AKEY, act); return;
+  }
+  for (const p of L) {
+    if (p.ex) continue;
+    const o = was.get(p.id), old = new Set(((o && o.hist) || []).map(h => JSON.stringify(h))), fresh = (p.hist || []).filter(h => !old.has(JSON.stringify(h)));
+    fresh.forEach(h => { if (!h.at && h.d === d) h.at = at; });
+    const add = (kk, t) => { p.hist = [...(p.hist || []), { d, at, ...(kk ? { k: kk } : {}), t }]; };
+    if (!o) { if (!fresh.some(h => /^Added/.test(h.t))) add("new", k === "team" ? added : `Added as ${stageOf(k, p)}`); continue; }
+    if (k !== "team" && o.stage !== p.stage && !fresh.some(h => /^(Moved to|Added as)/.test(h.t))) add("", `Moved to ${stageOf(k, p)}`);
+    if (!fresh.length && ((o.next || "") !== (p.next || "") || (p.next && (o.nextWhat || "") !== (p.nextWhat || "")))) add("next", p.next ? `Follow-up set for ${shortDate(fromIso(p.next))}${p.nextWhat ? ": " + p.nextWhat : ""}` : "Follow-up cleared");
+    const ch = Object.keys(LABEL).filter(f => String(o[f] || "") !== String(p[f] || "")).map(f => LABEL[f]);
+    if (ch.length) {
+      const last = p.hist && p.hist[p.hist.length - 1]; // several small edits in a row stay one line
+      if (last && last.k === "edit" && last.d === d) { last.t = "Updated " + [...new Set([...last.t.replace(/^Updated /, "").split(", "), ...ch])].join(", "); last.at = at; }
+      else add("edit", "Updated " + ch.join(", "));
+    }
+  }
+  const gone = [...was.values()].filter(p => !here.has(p.id) && !p.ex);
+  seen[key] = new Map(L.map(p => [p.id, clone(p)]));
+  if (gone.length) { act = [...act, ...gone.map(p => ({ id: uid(), pid: p.id, name: p.name, kind: k, d, at, k: "new", t: k === "team" ? "Removed from My Team" : "Deleted" }))].slice(-500); store(AKEY, act); }
+}
+// Opening WhatsApp or Call is logged at once; choosing how it went replaces that line.
+function dropOpen(p) { const h = p.hist || [], l = h[h.length - 1]; if (l && l.k === "open" && l.d === todayIso()) p.hist = h.slice(0, -1); }
+function logOpen(k, id, t) { const p = person(k, id); if (!p) return; dropOpen(p); p.hist = [...(p.hist || []), { d: todayIso(), at: Date.now(), k: "open", t }]; saveKind(k); }
+
+const ATYPE = { msg: ["Messages", "good"], call: ["Calls", "blue"], meet: ["Meetings", "warn"], note: ["Notes", "idle"], chg: ["Changes", "idle"] };
+const typeOf = h => ["sent", "bday", "in"].includes(h.k) ? "msg" : ["spoke", "noans"].includes(h.k) ? "call" : ["appt", "met", "coach"].includes(h.k) ? "meet" : h.k === "open" ? (/Call/.test(h.t) ? "call" : "msg") : ["edit", "next", "new"].includes(h.k) || !isTouch(h) || h.k === "no" ? "chg" : "note";
+const timeOf = h => h.at && iso(new Date(h.at)) === h.d ? new Date(h.at).toLocaleTimeString("en-SG", { hour: "numeric", minute: "2-digit" }) : "";
+const newest = (a, b) => a.d === b.d ? (timeOf(b) ? b.at : 0) - (timeOf(a) ? a.at : 0) || b.i - a.i : a.d < b.d ? 1 : -1;
+function allActivity() {
+  const out = [];
+  for (const [k, p] of allPeople()) {
+    const h = p.hist || [];
+    h.forEach((x, i) => { if (x.d) out.push({ ...x, i: i + 1, kind: k, name: p.name, pid: p.id, live: true }); });
+    if (k !== "team" && p.created && !h.some(x => /^Added/.test(x.t || ""))) out.push({ d: p.created, i: 0, k: "new", t: "Added", kind: k, name: p.name, pid: p.id, live: true });
+  }
+  act.forEach((x, i) => out.push({ ...x, i }));
+  return out.sort(newest);
+}
+const histList = p => { const h = (p.hist || []).map((x, i) => ({ ...x, i })).sort(newest); return `<b class="lbl">Activity</b><div class="hist">${h.map(x => `<div><time>${shortDate(fromIso(x.d))}${timeOf(x) ? ", " + timeOf(x) : ""}</time><span>${esc(x.t)}</span></div>`).join("") || '<span class="muted">No activity yet.</span>'}</div>`; };
+let acWho = "all", acCap = 60;
+function renderActivity() {
+  const all = allActivity(), T = todayIso(), [w0, w1] = periodRange("week").map(iso), wk = all.filter(x => x.d >= w0 && x.d <= w1), n = t => wk.filter(x => typeOf(x) === t && x.k !== "open").length;
+  $("acStats").innerHTML = [["Today", all.filter(x => x.d === T).length], ["This week", wk.length], ["Messages and calls this week", n("msg") + n("call")], ["Meetings this week", n("meet")]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("");
+  const when = $("acWhen").value, [a, b] = when === "today" ? [T, T] : when === "all" ? ["", "9999"] : periodRange(when).map(iso), ty = $("acType").value, q = $("acQ").value.trim().toLowerCase();
+  const base = all.filter(x => x.d >= a && x.d <= b && (!ty || typeOf(x) === ty) && (!q || (x.name + " " + x.t).toLowerCase().includes(q))), L = base.filter(x => acWho === "all" || x.kind === acWho);
+  $("acWho").innerHTML = [["all", "Everyone"], ["crm", "Clients"], ["rec", "Recruits"], ["team", "My Team"]].map(([k, l]) => `<button type="button" class="chip" data-w="${k}" aria-pressed="${k === acWho}">${l}<b>${k === "all" ? base.length : base.filter(x => x.kind === k).length}</b></button>`).join("");
+  let day = "", html = "";
+  for (const x of L.slice(0, acCap)) {
+    if (x.d !== day) { day = x.d; const df = dayDiff(day), c = L.filter(y => y.d === day).length; html += `<h3 class="ac-day">${df === 0 ? "Today, " : df === -1 ? "Yesterday, " : ""}${longDate(fromIso(day))}<span>${c}</span></h3>`; }
+    const t = ATYPE[typeOf(x)];
+    html += `<div class="ac-row"><time>${timeOf(x)}</time><div>${x.live ? `<button type="button" class="namebtn" data-act="open" data-k="${x.kind}" data-id="${esc(x.pid)}">${esc(x.name)}</button>` : `<b>${esc(x.name)}</b>`} <span class="muted">${KIND[x.kind]}</span><p>${esc(x.t)}</p></div><span class="pill ${t[1]}">${t[0].replace(/s$/, "")}</span></div>`;
+  }
+  $("acList").innerHTML = html || `<p class="empty">${all.length ? "Nothing matches. Try another period or type." : "Nothing yet. Every message, call, meeting and change will show here."}</p>`;
+  $("acMore").hidden = L.length <= acCap;
 }
 
 // ---------------- Scoreboard ----------------
@@ -540,7 +614,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) hidde
 
 function renderNav(n) {
   const cur = (document.querySelector('[role=tab][aria-selected="true"]') || { dataset: {} }).dataset.tab, act = crm.filter(c => FLOW.slice(0, 4).includes(c.stage)).length;
-  $("botnav").innerHTML = [["today", n, "Today", cur === "crm"], ["pipe", act, "Pipeline", false], ["recruit", rec.filter(r => !["joined", "notnow"].includes(r.stage)).length, "Recruits", cur === "recruit"], ["team", team.length, "Team", cur === "team"], ["more", "•••", "More", ["templates", "score", "targets", "daily", "conversion"].includes(cur)]].map(([g, c, l, on]) => `<button type="button" data-go="${g}" aria-current="${on}"><b>${c}</b>${l}</button>`).join("");
+  $("botnav").innerHTML = [["today", n, "Today", cur === "crm"], ["pipe", act, "Pipeline", false], ["recruit", rec.filter(r => !["joined", "notnow"].includes(r.stage)).length, "Recruits", cur === "recruit"], ["team", team.length, "Team", cur === "team"], ["more", "•••", "More", ["activity", "templates", "score", "targets", "daily", "conversion"].includes(cur)]].map(([g, c, l, on]) => `<button type="button" data-go="${g}" aria-current="${on}"><b>${c}</b>${l}</button>`).join("");
 }
 function goTab(t) { document.querySelector(`[data-tab="${t}"]`).click(); document.querySelector(".tabs").scrollIntoView({ block: "start" }); }
 const openPerson = (k, id) => k === "crm" ? openContact(id) : k === "rec" ? openRecruit(id) : openMate(id);
@@ -550,8 +624,9 @@ function closeAll() { document.querySelectorAll("dialog[open]").forEach(d => { i
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if (!b) return; e.stopPropagation();
   const { act, k, id } = b.dataset;
-  if (act === "wa" || act === "call") { setTimeout(() => openLog(k, id, act), 350); return; } // the link itself opens WhatsApp or the phone
-  if (act === "open") { closeAll(); openPerson(k, id); }
+  if (["wa", "call", "mail"].includes(act)) { setTimeout(() => { logOpen(k, id, { wa: "Opened WhatsApp", call: "Tapped Call", mail: "Opened email" }[act]); openLog(k, id, act); }, 350); return; } // the link itself opens WhatsApp or the phone
+  if (act === "picklog") { $("pkdlg").close(); openLog(k, id); }
+  else if (act === "open") { closeAll(); openPerson(k, id); }
   else if (act === "msg") openMsg(k, id); else if (act === "bmsg") openMsg(k, id, "bday");
   else if (act === "log") openLog(k, id); else if (act === "later") openLater(k, id);
   else if (act === "card") openCard(k, id); else if (act === "move") moveRec(id, b.dataset.to);
@@ -597,6 +672,10 @@ on("tpList", "click", e => { const u = e.target.closest("[data-use]"), d = e.tar
 on("tvLang", "click", e => { const b = e.target.closest("[data-z]"); if (b) { tv.zh = !!b.dataset.z; $("tvState").textContent = ""; drawView(); } });
 on("tvBody", "click", async e => { const b = e.target.closest("[data-copy]"); if (!b) return; try { await navigator.clipboard.writeText(viewText(findTpl(tv.id).v[+b.dataset.copy])); $("tvState").textContent = "Copied."; } catch (x) { $("tvState").textContent = "Copying is blocked here. Press and hold the message to copy it."; } });
 on("tvUse", "click", () => { $("tvdlg").close(); openPick(tv.id); }); on("tvEdit", "click", () => { $("tvdlg").close(); openTplEdit(tv.id); });
+$("acType").innerHTML = '<option value="">All types</option>' + Object.entries(ATYPE).map(([v, [l]]) => `<option value="${v}">${l}</option>`).join("");
+["acQ", "acType", "acWhen"].forEach(i => on(i, "input", () => { acCap = 60; renderActivity(); })); on("acMore", "click", () => { acCap += 60; renderActivity(); });
+on("acWho", "click", e => { const b = e.target.closest("[data-w]"); if (b) { acWho = b.dataset.w; acCap = 60; renderActivity(); } }); on("acAdd", "click", () => openPick("")); on("tdAll", "click", () => goTab("activity"));
+on("mSend", "click", () => { if (mc && $("mSend").href) { const { k, id, t } = mc; setTimeout(() => logOpen(k, id, `Opened WhatsApp: ${findTpl(t).name}`), 350); } });
 on("teV", "input", e => { teLast = null; $("teGone").hidden = true; tpEd.v[+e.target.dataset.i][+e.target.dataset.j] = e.target.value; }); on("teV", "click", e => { const d = e.target.closest("[data-del]"), a = e.target.closest("[data-put]"); if (d) teRemove(+d.dataset.del, +d.dataset.j); else if (a) { const { put, j } = a.dataset; tpEd.v[+put][+j] = ""; drawTplV(); $((j === "1" ? "te-e" : "te-z") + put).focus(); } });
 on("teUndo", "click", () => { if (teLast) { tpEd.v = teLast.v; teLast = null; drawTplV(); } });
 on("teAdd", "click", () => { teLast = null; tpEd.v.push([`Version ${tpEd.v.length + 1}`, "", ""]); drawTplV(); }); on("teSave", "click", saveTplEdit);
@@ -633,6 +712,7 @@ if (lockGet()) lockNow(); else document.documentElement.classList.remove("locked
   if (hot && hot.snapshot) hot.snapshot(() => { const f = Object.keys(forms).find(i => $(i).open); return f ? { f, a: forms[f](), v: Object.fromEntries([...$(f).querySelectorAll("input[id]:not([type=file]):not([type=checkbox]),textarea[id],select[id]")].map(i => [i.id, i.value])) } : {}; });
   if (hot && hot.ready) hot.ready(start); else if (hot && hot.data) start(hot.data);
 }
+auditSnap();
 window.ocReady = true;
 renderCrm(); renderRec(); // redraw now that the one-click buttons exist
 initSync();
