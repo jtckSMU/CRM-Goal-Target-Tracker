@@ -20,9 +20,18 @@ const stageOf = (k, p) => k === "crm" ? stageName(p.stage) : k === "rec" ? (RSTA
 // How to address someone: what you confirmed before, else a careful guess (first name only when it's clearly "First Last").
 function callName(p) {
   if (p.call) return p.call;
-  const n = String(p.name || "").trim(), w = n.split(/\s+/);
+  let n = String(p.name || "").replace(/\(.*?\)/g, " ").split(/\s+[-–|\/]\s+|,/)[0].replace(/\s+/g, " ").trim() || String(p.name || "").trim(); // drops notes such as "- ERA"
+  if (n.length > 3 && n === n.toUpperCase()) n = n.toLowerCase().replace(/(^|[\s'-])[a-z]/g, m => m.toUpperCase());
+  const w = n.split(" ");
   if (/^(mr|mrs|ms|mdm|miss|dr|prof|uncle|auntie|aunty)\b/i.test(n) || /family/i.test(n) || w.length !== 2) return n;
   return w[0];
+}
+// The property field often holds your own notes. Only something that reads like a property goes into a message; otherwise the box stays empty for you.
+function propName(p) {
+  const t = String(p.prop || "").trim(), note = /\$|budget|tenant|owner|seller|buyer|rent|look|want|need|near|psf|\bfor\b|\bmth\b|\n/i;
+  if (!t || (t.length <= 45 && !note.test(t))) return t;
+  const a = t.match(/\b(?:blk\s*)?\d+[A-Z]?\s+(?:[A-Z][\w'.]*\s+){1,4}(?:St|Street|Ave|Avenue|Rd|Road|Dr|Drive|Cres|Crescent|Lane|Link|Close|Way|Walk|Central|Ring|Place|Terrace)\b\.?(?:\s+\d+)?/i);
+  return a ? a[0].trim() : "";
 }
 function bdayInfo(p) {
   if (!p.bday) return null;
@@ -191,8 +200,8 @@ function snooze(date) {
 const nextDay = (dow, h) => { const t = today0(); let n = (dow - t.getDay() + 7) % 7; if (!n) n = 7; return addDays(t, n).toLocaleDateString("en-SG", { weekday: "short" }) + " " + h; };
 const FIELDS = { // label, hint, how to guess it
   name: ["Call them", "How you address them. Remembered for next time.", p => callName(p)],
-  listing: ["Property", "The unit or project, as they know it.", p => p.prop],
-  topic: ["Topic", "What you talked about.", (p, zh, k) => k === "crm" ? p.prop || (p.type && p.type !== "Other" ? (zh ? "房产" : "your property plans") : "") : ""],
+  listing: ["Property", "The unit or project, as they know it.", p => propName(p)],
+  topic: ["Topic", "What you talked about.", (p, zh, k) => k === "crm" ? propName(p) || (p.type && p.type !== "Other" ? (zh ? "房产" : "your property plans") : "") : ""],
   slot1: ["Time 1", "First time you can offer.", (p, zh) => zh ? "星期六下午 2 点" : nextDay(6, "2pm")],
   slot2: ["Time 2", "Second time you can offer.", (p, zh) => zh ? "星期日上午 11 点" : nextDay(0, "11am")],
   when: ["Date and time", "e.g. Sat 9 Jan, 2pm", (p, zh) => p.next && dayDiff(p.next) >= 0 ? (zh ? `${fromIso(p.next).getMonth() + 1}月${fromIso(p.next).getDate()}日` : fromIso(p.next).toLocaleDateString("en-SG", { weekday: "short", day: "numeric", month: "short" })) : ""],
