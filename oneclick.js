@@ -5,6 +5,9 @@
 // team, tpl and prof are declared in index.html so account sync can fill them.
 const saveTeam = () => store(TKEY, team), saveTpl = () => store(TPKEY, tpl), saveProf = () => store(PRKEY, prof);
 const P = () => ({ name: "Jonathan Tang", call: "Jonathan", agency: "PropNex", cea: "R069139C", phone: "", links: "", sign: true, ...prof });
+// Built from your details until you write your own.
+const autoSig = pr => [[pr.name, pr.agency].filter(Boolean).join(" | "), pr.phone, pr.links].filter(Boolean).join("\n");
+const canSign = t => mc.k === "crm" && ["reply", "marketing"].includes(t.cat);
 const listOf = k => k === "crm" ? crm : k === "rec" ? rec : team;
 const person = (k, id) => listOf(k).find(x => x.id === id);
 const saveKind = k => { if (k === "crm") { saveCrm(); renderCrm(); } else if (k === "rec") { saveRec(); renderRec(); } else { saveTeam(); renderTeam(); renderToday(); } };
@@ -239,7 +242,7 @@ function msgText() {
   const sys = { me: pr.call, agency: pr.agency, cea: pr.cea, intro: mc.zh ? `我是 ${pr.agency} 的 ${pr.call}${pr.cea ? `（CEA 注册号 ${pr.cea}）` : ""}` : `${pr.call} from ${pr.agency} here${pr.cea ? ` (CEA Reg. No. ${pr.cea})` : ""}` };
   let s = src.replace(/\{(\w+)\}/g, (m, f) => f in sys ? sys[f] : FIELDS[f] ? (mc.vals[f] || "").trim() || `[${FIELDS[f][0]}]` : m);
   const line = $("mLine").value.trim(); if (line) s += "\n" + line;
-  if (pr.sign && mc.k === "crm" && ["reply", "marketing"].includes(t.cat)) s += `\n\n${pr.name} | ${pr.agency}` + (pr.phone ? "\n" + pr.phone : "") + (pr.links ? "\n" + pr.links : "");
+  if (pr.sign && canSign(t)) s += "\n\n" + (pr.sig || autoSig(pr));
   return s;
 }
 function drawMsg(fresh) {
@@ -271,7 +274,7 @@ function drawSend() {
   $("mFields").querySelectorAll("input").forEach(i => i.classList.toggle("need", !i.value.trim()));
   $("mWarn").textContent = !wa ? "Add a phone number to this contact to open WhatsApp. You can still copy the message." : gaps.length ? `Fill in: ${gaps.map(g => g.slice(1, -1)).join(", ")}` : "WhatsApp opens with the words typed in. You press send there, then tap “I sent it” here.";
   $("mWarn").classList.toggle("warn", !!(gaps.length || !wa));
-  $("mReset").hidden = !mc.edited;
+  $("mReset").hidden = !mc.edited; $("mSig").hidden = !canSign(t);
 }
 function msgSent() {
   const p = person(mc.k, mc.id), t = findTpl(mc.t); if (!p) return $("mdlg").close(); // removed on another device
@@ -491,8 +494,14 @@ async function drawCard(noLogo) {
 }
 
 // ---------------- Profile, lock, navigation ----------------
+let sigOwn = false;
+function drawSig() {
+  if (!sigOwn) $("pfSig").value = autoSig({ name: $("pfName").value.trim(), agency: $("pfAgency").value.trim(), phone: $("pfPhone").value.trim(), links: $("pfLinks").value.trim() });
+  $("pfSigHint").textContent = sigOwn ? "This is your own signature. It stays exactly as you type it." : "Made from your details above. Type here to write your own.";
+  $("pfSigAuto").hidden = !sigOwn;
+}
 function openSettings() {
-  const p = P(), g = p.game || {}; [["pfName", p.name], ["pfCall", p.call], ["pfAgency", p.agency], ["pfCea", p.cea], ["pfPhone", p.phone], ["pfLinks", p.links]].forEach(([i, v]) => { $(i).value = v || ""; }); $("pfSign").checked = p.sign;
+  const p = P(), g = p.game || {}; [["pfName", p.name], ["pfCall", p.call], ["pfAgency", p.agency], ["pfCea", p.cea], ["pfPhone", p.phone], ["pfLinks", p.links]].forEach(([i, v]) => { $(i).value = v || ""; }); $("pfSign").checked = p.sign; sigOwn = !!p.sig; $("pfSig").value = p.sig || ""; drawSig();
   $("pinNew").value = ""; $("pinState").textContent = lockGet() ? "Screen lock is on for this device." : "Screen lock is off."; $("pinOff").hidden = !lockGet(); $("pfdlg").showModal();
 }
 function openGame() { const g = game(); $("gmMetric").value = g.metric; $("gmTarget").value = g.target || ""; $("gmStart").value = g.start; $("gmEnd").value = g.end; $("gmErr").hidden = true; $("gmdlg").showModal(); }
@@ -569,7 +578,9 @@ on("bcSave", "click", async () => { try { await (await capDownloads()).save({ fi
 on("bcCopy", "click", async () => { try { await navigator.clipboard.write([new ClipboardItem({ "image/png": bc.blob })]); $("bcState").textContent = "Copied. Paste it into the WhatsApp chat."; } catch (e) { $("bcState").textContent = "Copying pictures is blocked here. Save it, or press and hold the picture."; } });
 on("bcMsg", "click", () => { $("bcdlg").close(); openMsg(bc.k, bc.id, "bday"); });
 // Settings and lock
-on("pfSave", "click", () => { prof = { ...prof, name: $("pfName").value.trim(), call: $("pfCall").value.trim(), agency: $("pfAgency").value.trim(), cea: $("pfCea").value.trim(), phone: $("pfPhone").value.trim(), links: $("pfLinks").value.trim(), sign: $("pfSign").checked }; saveProf(); $("pfdlg").close(); renderToday(); toast("Details saved."); });
+["pfName", "pfAgency", "pfPhone", "pfLinks"].forEach(i => on(i, "input", drawSig)); on("pfSig", "input", () => { sigOwn = true; drawSig(); }); on("pfSigAuto", "click", () => { sigOwn = false; drawSig(); });
+on("mSig", "click", () => { openSettings(); $("pfSig").focus(); });
+on("pfSave", "click", () => { prof = { ...prof, name: $("pfName").value.trim(), call: $("pfCall").value.trim(), agency: $("pfAgency").value.trim(), cea: $("pfCea").value.trim(), phone: $("pfPhone").value.trim(), links: $("pfLinks").value.trim(), sign: $("pfSign").checked, sig: sigOwn ? $("pfSig").value.trim() : "" }; saveProf(); $("pfdlg").close(); if ($("mdlg").open && !mc.edited) { $("mText").value = msgText(); drawSend(); } renderToday(); toast("Details saved."); });
 on("pinSet", "click", async () => { const v = $("pinNew").value; if (!/^\d{4,8}$/.test(v)) { $("pinState").textContent = "Use 4 to 8 digits."; return; } const s = uid(); try { localStorage.setItem(LOCK, JSON.stringify({ s, h: await hashPin(v, s) })); $("pinNew").value = ""; $("pinOff").hidden = false; $("pinState").textContent = "Screen lock is on for this device."; } catch (e) { $("pinState").textContent = "This browser won't store a PIN."; } });
 on("pinOff", "click", () => { localStorage.removeItem(LOCK); $("pinOff").hidden = true; $("pinState").textContent = "Screen lock is off."; });
 on("lockGo", "click", unlock); on("lockPin", "keydown", e => { if (e.key === "Enter") { e.preventDefault(); unlock(); } }); on("lockdlg", "cancel", e => e.preventDefault()); on("lockdlg", "close", () => { if (document.documentElement.classList.contains("locked")) $("lockdlg").showModal(); });
