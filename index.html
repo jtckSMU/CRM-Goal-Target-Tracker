@@ -1,5 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Goal &amp; Target Tracker</title>
+<meta name="claude:search" content="A sales tracker and CRM for a property agent. It lists who to contact today with one-tap WhatsApp, message, call and log buttons, fills in message templates in English and Chinese, and runs a timed power hour. It also has a client pipeline, a recruitment board, a team page with birthdays, a scoreboard, targets, daily numbers and a conversion calculator. Blue and white, for phone and computer.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -325,10 +326,16 @@ dialog::backdrop { background: var(--shade); }
 .backup textarea { font-family: var(--f-mono); font-size: 12px; min-height: 90px; }
 @media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
 </style>
+<link rel="stylesheet" href="oneclick.css">
+<script>try { if (localStorage.getItem("gtt-lock-v1")) document.documentElement.classList.add("locked"); } catch (e) {}</script>
 
 <div class="wrap">
   <div class="brand">
     <img class="logo-propnex" src="propnex-logo-t.png" alt="PropNex">
+    <div class="head-tools">
+      <button class="icon-btn" id="srchBtn" type="button" aria-label="Search everyone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>Search</span></button>
+      <button class="icon-btn" id="setBtn" type="button" aria-label="My details and lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>My details</span></button>
+    </div>
     <img class="logo-jt" src="jt-logo.png" alt="JT">
   </div>
   <header>
@@ -340,6 +347,9 @@ dialog::backdrop { background: var(--shade); }
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button role="tab" id="tab-crm" aria-controls="crm" aria-selected="true" data-tab="crm" type="button">CRM<span class="count" id="dueCount" hidden></span></button>
     <button role="tab" id="tab-recruit" aria-controls="recruit" aria-selected="false" data-tab="recruit" type="button">ECB Recruitment<span class="count" id="recCount" hidden></span></button>
+    <button role="tab" id="tab-team" aria-controls="team" aria-selected="false" data-tab="team" type="button">My Team</button>
+    <button role="tab" id="tab-templates" aria-controls="templates" aria-selected="false" data-tab="templates" type="button">Templates</button>
+    <button role="tab" id="tab-score" aria-controls="score" aria-selected="false" data-tab="score" type="button">Scoreboard</button>
     <button role="tab" id="tab-targets" aria-controls="targets" aria-selected="false" data-tab="targets" type="button">Targets</button>
     <button role="tab" id="tab-daily" aria-controls="daily" aria-selected="false" data-tab="daily" type="button">Daily numbers</button>
     <button role="tab" id="tab-conversion" aria-controls="conversion" aria-selected="false" data-tab="conversion" type="button">Conversion calculator</button>
@@ -507,6 +517,17 @@ dialog::backdrop { background: var(--shade); }
 
   <!-- ===================== CRM ===================== -->
   <div class="tab-panel" id="crm" role="tabpanel" aria-labelledby="tab-crm" hidden>
+    <section class="panel today" id="today">
+      <div class="today-top">
+        <div><p id="tdHello"></p><h2 class="today-num" id="tdNum"></h2><p id="tdSub"></p></div>
+        <div class="today-cta"><button class="act go big" id="phOpen" type="button">Power hour</button></div>
+      </div>
+      <div class="chips" id="tdLanes" role="group" aria-label="Show"></div>
+      <div class="people" id="tdPeople"></div>
+      <div><button class="act" id="tdMore" type="button" hidden></button></div>
+      <dl class="glance" id="tdGlance"></dl>
+    </section>
+
     <dl class="stats" id="crmStats"></dl>
 
     <section class="panel" id="fuPanel">
@@ -519,7 +540,7 @@ dialog::backdrop { background: var(--shade); }
       <div class="fu-list" id="fuList"></div>
     </section>
 
-    <section class="panel" style="display:grid;gap:14px">
+    <section class="panel" id="pipeline" style="display:grid;gap:14px">
       <div class="section-head" style="margin:0">
         <div class="title-sort">
           <h2>Pipeline</h2>
@@ -578,13 +599,15 @@ dialog::backdrop { background: var(--shade); }
           <h2>ECB Recruitment</h2>
           <p>Track everyone you're recruiting, from first chat to joining.</p>
         </div>
-        <button class="btn primary" id="addRecruit" type="button">+ Add recruit</button>
+        <div class="row"><div class="seg" role="group" aria-label="View" id="recView"><button type="button" data-v="board">Board</button><button type="button" data-v="list">List</button></div>
+        <button class="btn primary" id="addRecruit" type="button">+ Add recruit</button></div>
       </div>
       <div class="toolbar">
         <input class="inp" id="rq" type="search" placeholder="Search name, phone or notes" aria-label="Search recruits">
         <select class="inp" id="rfStage" aria-label="Filter by stage"></select>
       </div>
-      <div class="table-scroll">
+      <div class="rboard" id="rBoard" hidden></div>
+      <div class="table-scroll" id="rListWrap">
         <table class="clist">
           <thead id="rHead"><tr>
             <th data-sort="date"><button class="th-sort" type="button">Date <i></i></button></th>
@@ -599,6 +622,29 @@ dialog::backdrop { background: var(--shade); }
         </table>
       </div>
     </section>
+  </div>
+
+  <!-- ===================== MY TEAM ===================== -->
+  <div class="tab-panel" id="team" role="tabpanel" aria-labelledby="tab-team" hidden>
+    <div class="section-head" style="margin:0"><div><h2>My Team</h2><p id="tmCount"></p></div>
+      <div class="row"><div class="seg" id="tmSort" role="group" aria-label="Sort by"><button type="button" data-v="name">A to Z</button><button type="button" data-v="bday">Birthday</button></div><button class="btn primary" id="tmAdd" type="button">+ Add team member</button></div></div>
+    <section class="bdays" id="tmBdays" hidden></section>
+    <div class="team" id="tmGrid"></div>
+  </div>
+
+  <!-- ===================== TEMPLATES ===================== -->
+  <div class="tab-panel" id="templates" role="tabpanel" aria-labelledby="tab-templates" hidden>
+    <section class="panel"><div class="section-head"><div><h2>Templates</h2><p id="tpCount"></p></div><button class="btn primary" id="tpNew" type="button">+ New template</button></div>
+      <input class="inp" id="tpQ" type="search" placeholder="Search words, names, occasions" aria-label="Search templates">
+      <div class="chips" id="tpCats" style="margin-top:12px" role="group" aria-label="Type"></div><div id="tpList"></div></section>
+  </div>
+
+  <!-- ===================== SCOREBOARD ===================== -->
+  <div class="tab-panel" id="score" role="tabpanel" aria-labelledby="tab-score" hidden>
+    <section class="panel"><div class="section-head"><div><h2>Scoreboard</h2><p>Counts come from your Daily numbers.</p></div><button class="btn" id="gmOpen" type="button">Set the game</button></div><div class="pace" id="scPace"></div></section>
+    <section class="panel"><div class="section-head"><div><h2>New leads</h2><p>Last 8 weeks, by the date you got them.</p></div></div><div class="weeks" id="scWeeks"></div></section>
+    <section class="two"><div class="panel"><h2>Leads by source</h2><div id="scSrc"></div><p class="legend" style="margin-top:12px"><i class="c-won"></i>Closed<i class="c-play"></i>In play<i class="c-lost"></i>Lost</p></div>
+      <div class="panel"><h2>How far people got</h2><p class="note" style="margin:4px 0 10px">Everyone counts at the furthest stage they reached. The % is out of the stage before.</p><div id="scFar"></div></div></section>
   </div>
 
   <section class="panel backup">
@@ -642,9 +688,13 @@ dialog::backdrop { background: var(--shade); }
       <div class="full"><label class="lbl" for="cProp">Property / requirement</label><input class="inp" id="cProp" autocomplete="off" placeholder="e.g. 4-room in Punggol, budget S$750k"></div>
       <div><label class="lbl" for="cNext">Next follow-up</label><input class="inp" type="date" id="cNext"></div>
       <div><label class="lbl" for="cNextWhat">Follow-up action</label><input class="inp" id="cNextWhat" autocomplete="off" placeholder="e.g. Send valuation"></div>
+      <div><label class="lbl" for="cBday">Birthday</label><input class="inp" type="date" id="cBday"></div>
+      <div><label class="lbl" for="cConsent">Consent</label><select class="inp" id="cConsent"><option value="">Not recorded</option><option value="ok">OK to send marketing</option><option value="reply">Reply only, no marketing</option><option value="stop">Do not contact</option></select></div>
+      <label class="switch full"><input type="checkbox" id="cHot"><span><strong>Hot lead.</strong> Keep them near the top of Today.</span></label>
       <div class="full"><label class="lbl" for="cNotes">Notes</label><textarea class="inp" id="cNotes"></textarea></div>
     </div>
     <div id="histBox">
+      <div id="cActs" style="margin-bottom:16px"></div>
       <h3>Activity</h3>
       <div class="row" style="margin:8px 0 10px">
         <input class="inp" type="date" id="cLogDate" style="flex:0 0 160px;width:auto" aria-label="Date of this activity">
@@ -665,7 +715,7 @@ dialog::backdrop { background: var(--shade); }
 
 <dialog id="rdlg" aria-labelledby="rTitle">
   <form class="dlg" id="rForm" novalidate>
-    <div class="dlg-head"><h2 id="rTitle">New recruit</h2><button class="xbtn" type="button" id="rClose" aria-label="Close">×</button></div>
+    <div class="dlg-head"><h2 id="rTitle">New recruit</h2><button class="xbtn" type="button" id="rdClose" aria-label="Close">×</button></div>
     <div class="form-grid" style="margin:0">
       <div class="full"><label class="lbl" for="rName">Name</label><input class="inp" id="rName" autocomplete="off"><p class="err" id="rNameErr" hidden>Enter a name so you can find this recruit later.</p></div>
       <div><label class="lbl" for="rPhone">Phone</label><input class="inp num" id="rPhone" inputmode="tel" autocomplete="off"></div>
@@ -675,6 +725,8 @@ dialog::backdrop { background: var(--shade); }
       <div class="full" hidden><label class="lbl" for="rNow">Current job / background</label><input class="inp" id="rNow" autocomplete="off" placeholder="e.g. Banker, 5 yrs"></div>
       <div><label class="lbl" for="rNext">Next follow-up</label><input class="inp" type="date" id="rNext"></div>
       <div><label class="lbl" for="rNextWhat">Follow-up action</label><input class="inp" id="rNextWhat" autocomplete="off" placeholder="e.g. Invite to career talk"></div>
+      <div><label class="lbl" for="rBday">Birthday</label><input class="inp" type="date" id="rBday"></div>
+      <div class="full" id="rActs"></div>
       <div class="full"><label class="lbl" for="rNotes">Notes</label><textarea class="inp" id="rNotes"></textarea></div>
     </div>
     <div class="dlg-foot">
@@ -683,6 +735,59 @@ dialog::backdrop { background: var(--shade); }
     </div>
   </form>
 </dialog>
+
+<button class="fab" id="fab" type="button" aria-label="Quick add">+</button>
+<nav class="botnav" id="botnav" aria-label="Quick navigation"></nav>
+<dialog id="mdlg" aria-labelledby="msTitle"><div class="dlg"><div class="dlg-head"><div><h2 id="msTitle"></h2><p class="sub" id="mSub"></p></div><button class="xbtn" type="button" aria-label="Close" data-x>×</button></div>
+  <p class="quote" id="mQuote" hidden></p>
+  <div class="tpl-pick" id="mSug"></div>
+  <div><label class="lbl" for="mAll">All templates</label><select class="inp" id="mAll"></select></div>
+  <div class="row"><div class="seg" id="mVar" role="group" aria-label="Version"></div><div class="seg" id="mLang" role="group" aria-label="Language"></div></div>
+  <p class="consent" id="mConsent"></p>
+  <div id="mFieldsBox"><h3 style="margin-bottom:8px">Filled in for you</h3><div class="msg-fields" id="mFields"></div></div>
+  <div><label class="lbl" for="mLine">Add a personal line (optional)</label><input class="inp" id="mLine" autocomplete="off" ></div>
+  <div><label class="lbl" for="mText">The message</label><textarea class="inp msg-box" id="mText"></textarea><button type="button" class="linkbtn" id="mReset" hidden>Go back to the template</button></div>
+  <div class="sendbar"><a class="act go big" id="mSend" target="_blank" rel="noopener">Open in WhatsApp</a><button class="act big" id="mCopy" type="button">Copy</button><button class="act big out" id="mSent" type="button">I sent it</button><p class="save-state" id="mWarn" role="status" style="flex-basis:100%"></p></div></div></dialog>
+<dialog id="lgdlg" aria-labelledby="lgTitle"><div class="dlg"><div class="dlg-head"><div><h2 id="lgTitle"></h2><p class="sub" id="lgSub"></p></div><button class="xbtn" type="button" aria-label="Close" data-x>×</button></div>
+  <div id="lgNextBox"><b class="lbl">Follow up again</b><div class="chips" id="lgChips"></div><label class="date-chip" style="margin-top:8px">or on <input class="inp" type="date" id="lgDate"></label></div>
+  <div><label class="lbl" for="lgNote">Note (optional)</label><input class="inp" id="lgNote" autocomplete="off" placeholder="e.g. Free after CNY"></div>
+  <div><b class="lbl">Tap what happened to save</b><div class="outs" id="lgOuts"></div></div></div></dialog>
+<dialog id="ltdlg" aria-labelledby="ltTitle"><div class="dlg"><div class="dlg-head"><div><h2 id="ltTitle"></h2></div><button class="xbtn" type="button" aria-label="Close" data-x>×</button></div><div class="more-list" id="ltChips"></div><label class="date-chip">or pick a date <input class="inp" type="date" id="ltDate"></label></div></dialog>
+<dialog id="qadlg" aria-labelledby="qaTitle"><div class="dlg"><div class="dlg-head"><div><h2 id="qaTitle">Quick add</h2></div><button class="xbtn" type="button" aria-label="Close" data-x>×</button></div>
+  <div class="seg" id="qaKind" role="group" aria-label="Add as" style="justify-self:start"><button type="button" data-v="crm">Client lead</button><button type="button" data-v="rec">Recruit</button></div>
+  <div><label class="lbl" for="qaPaste">Paste their message, or type a name and number</label><textarea class="inp" id="qaPaste" placeholder="e.g. Rachel Tan 9000 0417"></textarea></div>
+  <div class="form-grid" style="margin:0"><div><label class="lbl" for="qaName">Name</label><input class="inp" id="qaName" autocomplete="off" ></div><div><label class="lbl" for="qaPhone">Phone</label><input class="inp" id="qaPhone" autocomplete="off" inputmode="tel"></div></div>
+  <p class="err" id="qaErr" hidden>Enter a name.</p><p class="consent" id="qaDup"></p>
+  <div class="form-grid" id="qaCrm" style="margin:0"><div><label class="lbl" for="qaSource">Lead source</label><select class="inp" id="qaSource"></select></div><div><label class="lbl" for="qaProp">Property / requirement</label><input class="inp" id="qaProp" autocomplete="off" ></div></div>
+  <div class="acts"><button class="act go big" id="qaReply" type="button">Save and message</button><button class="act big" id="qaSave" type="button">Save</button></div></div></dialog>
+<dialog id="sdlg" aria-labelledby="sTitle"><div class="dlg"><div class="dlg-head"><div><h2 id="sTitle">Search everyone</h2></div><button class="xbtn" type="button" aria-label="Close" data-x>×</button></div><input class="inp" id="sq" type="search" aria-label="Search everyone" placeholder="Name, phone, property or note"><div id="sRes"></div></div></dialog>
+<dialog id="phdlg" aria-labelledby="phTitle"><div class="dlg ph"><div class="dlg-head"><b id="phTitle">Power hour</b><button class="xbtn" type="button" aria-label="Close" data-x>×</button></div><div id="phBody" style="display:grid;gap:16px"></div></div></dialog>
+<dialog id="tmdlg" aria-labelledby="tmTitle"><div class="dlg"><div class="dlg-head"><div><h2 id="tmTitle"></h2></div><button class="xbtn" type="button" aria-label="Close" data-x>×</button></div>
+  <div class="photo-row"><img id="tmPic" alt="" hidden><label class="btn">Choose photo<input type="file" id="tmFile" accept="image/*" class="sr"></label><button class="linkbtn" id="tmPicDel" type="button" hidden>Remove photo</button></div>
+  <div class="form-grid" style="margin:0"><div><label class="lbl" for="tmName">Name</label><input class="inp" id="tmName" autocomplete="off" ></div><div><label class="lbl" for="tmRole">Role</label><input class="inp" id="tmRole" autocomplete="off" placeholder="e.g. Associate Advisor"></div><div><label class="lbl" for="tmPhone">Mobile</label><input class="inp" id="tmPhone" autocomplete="off" inputmode="tel"></div><div><label class="lbl" for="tmCea">CEA Reg. No.</label><input class="inp" id="tmCea" autocomplete="off" ></div><div><label class="lbl" for="tmJoined">Joined</label><input class="inp" id="tmJoined" autocomplete="off" type="date"></div><div><label class="lbl" for="tmBday">Birthday</label><input class="inp" id="tmBday" autocomplete="off" type="date"></div><div class="full"><label class="lbl" for="tmNotes">Notes</label><textarea class="inp" id="tmNotes"></textarea></div></div>
+  <p class="err" id="tmErr" hidden></p><p class="consent" id="tmHist"></p>
+  <div class="dlg-foot"><button class="btn danger" id="tmDel" type="button">Remove</button><button class="btn primary" id="tmSave" type="button">Save</button></div></div></dialog>
+<dialog id="tedlg" aria-labelledby="teTitle"><div class="dlg"><div class="dlg-head"><div><h2 id="teTitle"></h2></div><button class="xbtn" type="button" aria-label="Close" data-x>×</button></div>
+  <div class="form-grid" style="margin:0"><div><label class="lbl" for="teName">Name</label><input class="inp" id="teName" autocomplete="off" ></div><div><label class="lbl" for="teCat">Type</label><select class="inp" id="teCat"><option value="reply">Reply</option><option value="personal">Personal</option><option value="marketing">Marketing</option><option value="recruit">Recruit</option></select></div><div class="full"><label class="lbl" for="teWhen">When to use it</label><input class="inp" id="teWhen" autocomplete="off"></div></div>
+  <p class="consent">These fill themselves in: {name} {listing} {topic} {slot1} {slot2} {when} {place} {event} {referrer} {doc} {recap} {nextstep} {intro} {me}</p>
+  <div id="teV" style="display:grid;gap:18px"></div><button class="linkbtn" id="teAdd" type="button" style="justify-self:start">Add another version</button>
+  <p class="err" id="teErr" hidden>Give it a name and at least one English message.</p>
+  <div class="dlg-foot"><button class="btn danger" id="teAlt" type="button"></button><button class="btn primary" id="teSave" type="button">Save template</button></div></div></dialog>
+<dialog id="pkdlg" aria-labelledby="pkTitle"><div class="dlg"><div class="dlg-head"><div><h2 id="pkTitle">Who is it for?</h2></div><button class="xbtn" type="button" aria-label="Close" data-x>×</button></div><input class="inp" id="pkQ" type="search" aria-label="Find a person" placeholder="Name"><div class="more-list" id="pkList"></div></div></dialog>
+<dialog id="gmdlg" aria-labelledby="gmTitle"><div class="dlg"><div class="dlg-head"><div><h2 id="gmTitle">Set the game</h2></div><button class="xbtn" type="button" aria-label="Close" data-x>×</button></div>
+  <div class="form-grid" style="margin:0"><div><label class="lbl" for="gmMetric">Count my</label><select class="inp" id="gmMetric"><option value="deals">Closings</option><option value="appts">Appointments</option><option value="fus">Catch-ups</option><option value="leads">Leads</option></select></div><div><label class="lbl" for="gmTarget">Target</label><input class="inp" id="gmTarget" autocomplete="off" inputmode="numeric"></div><div><label class="lbl" for="gmStart">From</label><input class="inp" id="gmStart" autocomplete="off" type="date"></div><div><label class="lbl" for="gmEnd">Until</label><input class="inp" id="gmEnd" autocomplete="off" type="date"></div></div>
+  <p class="err" id="gmErr" hidden>Enter a target, and an end date after the start date.</p>
+  <div class="dlg-foot"><button class="btn" id="gmYear" type="button">Use my yearly closings target</button><button class="btn primary" id="gmSave" type="button">Save</button></div></div></dialog>
+<dialog id="bcdlg" aria-labelledby="bcTitle"><div class="dlg"><div class="dlg-head"><div><h2 id="bcTitle"></h2></div><button class="xbtn" type="button" aria-label="Close" data-x>×</button></div><img class="card-prev" id="bcImg" alt="Birthday card preview"><div class="form-grid" style="margin:0"><div><label class="lbl" for="bcName">Name on card</label><input class="inp" id="bcName" autocomplete="off" ></div><div><label class="lbl" for="bcWish">Wish</label><input class="inp" id="bcWish" autocomplete="off" ></div></div><div class="acts"><button class="act go big" id="bcSave" type="button" hidden>Save card</button><button class="act big" id="bcCopy" type="button">Copy card</button><button class="act big out" id="bcMsg" type="button">Write the message</button></div><p class="save-state" id="bcState" role="status"></p></div></dialog>
+<dialog id="pfdlg" aria-labelledby="pfTitle"><div class="dlg"><div class="dlg-head"><div><h2 id="pfTitle">My details</h2></div><button class="xbtn" type="button" aria-label="Close" data-x>×</button></div>
+  <p class="consent">Your messages and birthday cards use these.</p>
+  <div class="form-grid" style="margin:0"><div><label class="lbl" for="pfName">Full name</label><input class="inp" id="pfName" autocomplete="off" ></div><div><label class="lbl" for="pfCall">Name you go by</label><input class="inp" id="pfCall" autocomplete="off" ></div><div><label class="lbl" for="pfAgency">Agency</label><input class="inp" id="pfAgency" autocomplete="off" ></div><div><label class="lbl" for="pfCea">CEA Reg. No.</label><input class="inp" id="pfCea" autocomplete="off" ></div><div><label class="lbl" for="pfPhone">My mobile</label><input class="inp" id="pfPhone" autocomplete="off" inputmode="tel"></div><div class="full"><label class="lbl" for="pfLinks">Website and social links</label><textarea class="inp" id="pfLinks" placeholder="One per line"></textarea></div></div>
+  <label class="switch"><input type="checkbox" id="pfSign"><span>Add my signature to client messages</span></label>
+  <div class="acts"><button class="act go big" id="pfSave" type="button">Save details</button></div>
+  <div class="sub-head"><h3>Screen lock</h3><p>Asks for a PIN when you open the page, and after 5 minutes away. It keeps people who pick up your phone out of your list. It isn't encryption, and it's set separately on each device.</p></div>
+  <div class="row"><input class="inp" id="pinNew" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="4 to 8 digits" aria-label="New PIN" style="width:160px"><button class="btn" id="pinSet" type="button">Set PIN</button><button class="btn danger" id="pinOff" type="button" hidden>Turn off</button></div><p class="save-state" id="pinState" role="status"></p></div></dialog>
+<dialog id="modlg" aria-labelledby="moTitle"><div class="dlg"><div class="dlg-head"><div><h2 id="moTitle">More</h2></div><button class="xbtn" type="button" aria-label="Close" data-x>×</button></div><div class="more-list" id="moList"><button class="act" type="button" data-go="templates">Templates</button><button class="act" type="button" data-go="score">Scoreboard</button><button class="act" type="button" data-go="targets">Targets</button><button class="act" type="button" data-go="daily">Daily numbers</button><button class="act" type="button" data-go="conversion">Conversion calculator</button><button class="act" type="button" data-go="settings">My details and lock</button></div></div></dialog>
+<dialog id="lockdlg" aria-labelledby="lockTitle"><div class="lockbox"><img src="jt-logo.png" alt="JT"><h2 id="lockTitle">Locked</h2><input class="inp" id="lockPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="PIN"><button class="act go big" id="lockGo" type="button">Unlock</button><p class="err" id="lockErr" role="alert"></p><p class="consent">Forgot it? Clear this site's data in your browser. Anything already synced comes back from your Claude account.</p></div></dialog>
 
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>Undo</button></div>
 
@@ -711,7 +816,11 @@ function store(k, v) { let ok = false; try { localStorage.setItem(k, JSON.string
 
 // ---------------- Account sync ----------------
 // Each key lives in one private document under data/users/<id>/ as { v: value, at: ms }.
-const SYNC = { "gtt-plan-v2": "plan", "gtt-log-v1": "log", "gtt-crm-v1": "crm", "gtt-ui-v1": "ui", "gtt-conv-v1": "conv", "gtt-rec-v1": "rec" };
+const SYNC = { "gtt-plan-v2": "plan", "gtt-log-v1": "log", "gtt-crm-v1": "crm", "gtt-ui-v1": "ui", "gtt-conv-v1": "conv", "gtt-rec-v1": "rec", "gtt-team-v1": "team", "gtt-tpl-v1": "tpl", "gtt-prof-v1": "prof" };
+const TKEY = "gtt-team-v1", TPKEY = "gtt-tpl-v1", PRKEY = "gtt-prof-v1";
+const fixTpl = v => ({ edits: (v && v.edits) || {}, custom: v && Array.isArray(v.custom) ? v.custom : [] });
+let team = load(TKEY, []); if (!Array.isArray(team)) team = [];
+let tpl = fixTpl(load(TPKEY, null)), prof = load(PRKEY, {});
 let cloud = null, cloudOn = false, syncState = "connecting";
 const lastCloud = {}, pendingCloud = {}, cloudTimers = {}, cloudWriting = {}, deferredRemote = {};
 const where = () => cloudOn ? "Synced to your Claude account." : syncState === "connecting" ? "Connecting to your account…" : "Stored on this device only.";
@@ -761,7 +870,7 @@ function setSync(state, code) {
 function mergeFirst(name, local, remote) {
   if (local === undefined) return remote;
   if (name === "log") { const out = { ...local }; for (const [d, e] of Object.entries(remote || {})) out[d] = e; return out; }
-  if (name === "crm" || name === "rec") {
+  if (name === "crm" || name === "rec" || name === "team") {
     const ids = new Set((remote || []).map(c => c.id));
     return [...(remote || []), ...(local || []).filter(c => !c.ex && !ids.has(c.id))];
   }
@@ -773,6 +882,7 @@ function applyRemote(k, val) {
   const name = SYNC[k];
   if (name === "crm" && ($("dlg").open || document.activeElement?.classList.contains("note-in"))) { deferredRemote[k] = val; return false; }
   if (name === "rec" && ($("rdlg").open || document.activeElement?.classList.contains("rnote"))) { deferredRemote[k] = val; return false; }
+  if (name === "team" && $("tmdlg").open) { deferredRemote[k] = val; return false; }
   try { localStorage.setItem(k, JSON.stringify(val)); } catch (e) {}
   if (name === "plan") {
     plan = { ...DEFAULT_PLAN, ...val }; plan.custom = plan.custom || {};
@@ -781,6 +891,9 @@ function applyRemote(k, val) {
   } else if (name === "log") { logs = val || {}; if (!draft) fillDay(); }
   else if (name === "crm") { crm = Array.isArray(val) ? val : []; }
   else if (name === "rec") { rec = Array.isArray(val) ? val : []; }
+  else if (name === "team") { team = Array.isArray(val) ? val : []; }
+  else if (name === "tpl") { tpl = fixTpl(val); }
+  else if (name === "prof") { prof = val || {}; }
   else if (name === "ui") { ui = { trackPeriod: "month", crmView: "board", crmSort: "date:desc", autoLog: true, ...val }; $("autoLog").checked = ui.autoLog; }
   else if (name === "conv") {
     conv = val && METHODS[val.method] ? val : { method: "doorknock", vals: {} };
@@ -789,7 +902,7 @@ function applyRemote(k, val) {
   }
   return true;
 }
-function renderAll() { renderTargets(); renderConv(); renderDaily(); renderCrm(); renderRec(); if (!draft) fillDay(); }
+function renderAll() { renderTargets(); renderConv(); renderDaily(); renderCrm(); renderRec(); if (window.ocReady) { renderTeam(); renderTpl(); renderToday(); } if (!draft) fillDay(); }
 async function initSync() {
   setSync("connecting");
   const fail = () => { cloudOn = false; setSync("local"); if (!draft) fillDay(); };
@@ -1105,6 +1218,7 @@ function periodRange(kind) {
 }
 
 function renderDaily() {
+  if (window.ocReady) renderScore();
   const t = targets(), now = today0();
   const wd = totalWorkdays(fromIso(day).getFullYear());
   const [ps, pe] = yearRange(now.getFullYear());
@@ -1179,7 +1293,7 @@ function renderDaily() {
 }
 
 // Add CRM-driven counts to a day's saved numbers (and to the open form, if it shows that day).
-function adjustLog(d, delta, sign = 1) {
+function adjustLog(d, delta, sign = 1) { // also refreshes the scoreboard through renderDaily
   const e = { ...(logs[d] || {}) };
   for (const [k, v] of Object.entries(delta)) e[k] = Math.max((+e[k] || 0) + sign * v, 0);
   const c = cleanEntry(e);
@@ -1196,7 +1310,7 @@ const FLOW = ["lead", "catchup", "appt", "nego", "won"];
 const STAGE_PILL = { lead: "idle", catchup: "blue", appt: "blue", nego: "warn", won: "good", lost: "bad" };
 // Stages a contact has passed through on reaching each stage, for counting in Daily numbers.
 const STAGE_COUNT = { lead: ["leads"], catchup: ["leads", "fus"], appt: ["leads", "fus", "appts"], nego: ["leads", "fus", "appts"], won: ["leads", "fus", "appts", "deals"], lost: [] };
-const SOURCES = ["Doorknock", "Meta Ads", "Telemarketer", "Social Media", "3rd Party Vendor", "Referral", "Past client", "Roadshow / walk-in", "Other"];
+const SOURCES = ["Doorknock", "Meta Ads", "Telemarketer", "Social Media", "3rd Party Vendor", "Referral", "Past client", "Roadshow / walk-in", "Property portal", "Other"];
 const TYPES = ["New Launch - Direct", "New Launch - Tagging", "Resale HDB Sales", "Resale HDB Purchase", "Resale Private Sales", "Resale Private Purchase", "Rental", "Other"];
 const stageName = s => (STAGES.find(x => x[0] === s) || ["", s])[1];
 
@@ -1341,6 +1455,8 @@ function openContact(id) {
   $("cNameErr").hidden = true;
   $("cDelete").hidden = !editing; $("cDelete").classList.remove("armed"); $("cDelete").textContent = "Delete contact";
   $("histBox").hidden = !editing;
+  $("cBday").value = c.bday || ""; $("cConsent").value = c.consent || ""; $("cHot").checked = !!c.hot;
+  $("cActs").innerHTML = editing && window.acts ? acts("crm", c) : "";
   $("cLog").value = "";
   $("cLogDate").value = todayIso();
   renderHist(c); renderWa();
@@ -1362,7 +1478,8 @@ function saveContact() {
   if (!name) { $("cNameErr").hidden = false; $("cName").focus(); return; }
   const vals = {
     name, phone: $("cPhone").value.trim(), email: $("cEmail").value.trim(), source: $("cSource").value, type: $("cType").value,
-    prop: $("cProp").value.trim(), next: $("cNext").value, nextWhat: $("cNextWhat").value.trim(), notes: $("cNotes").value.trim(), created: $("cGot").value || todayIso()
+    prop: $("cProp").value.trim(), next: $("cNext").value, nextWhat: $("cNextWhat").value.trim(), notes: $("cNotes").value.trim(), created: $("cGot").value || todayIso(),
+    bday: $("cBday").value, consent: $("cConsent").value, hot: $("cHot").checked
   };
   const stage = $("cStage").value;
   if (editing) {
@@ -1407,6 +1524,7 @@ function moveStep(id, dir) {
 function undo() {
   const u = lastUndo; if (!u) return;
   lastUndo = null;
+  if (u.restore) { u.restore(); toast("Undone."); return; } // recruits, team and logged outcomes
   if (u.isNew) crm = crm.filter(c => c.id !== u.id);
   else if (u.deleted) crm.unshift(u.before);
   else crm = crm.map(c => c.id === u.id ? u.before : c);
@@ -1479,7 +1597,7 @@ function renderCrm() {
     <div class="fu-item">
       <span class="who" data-open="${c.id}" role="button" tabindex="0">${esc(c.name)} ${c.ex ? '<span class="tag-ex">Example</span>' : ""}</span>
       <span class="what"><span class="due ${d.cls}">${d.text}</span> · ${esc(c.nextWhat || "Follow up")} · ${stageName(c.stage)}${c.phone ? ` · <span class="num">${esc(c.phone)}</span>` : ""}</span>
-      <div class="row"><button class="btn" type="button" data-done="${c.id}">Done</button></div>
+      <div class="row">${window.acts ? acts("crm", c, { sm: 1 }) : ""}<button class="btn" type="button" data-done="${c.id}">Done</button></div>
     </div>`).join("");
 
   $("exBanner").hidden = !crm.some(c => c.ex);
@@ -1511,6 +1629,7 @@ function renderCrm() {
               ${d ? `<span class="due ${d.cls}">${d.text}</span>` : s === "won" && c.closedOn ? `<span class="due">Closed ${shortDate(fromIso(c.closedOn))}</span>` : "<span></span>"}
             </div>
             ${i >= 0 ? `<div class="mv"><button type="button" data-move="-1" aria-label="Move ${esc(c.name)} back a stage"${i === 0 ? " disabled" : ""}>‹</button><button type="button" data-move="1" aria-label="Move ${esc(c.name)} forward a stage"${i === FLOW.length - 1 ? " disabled" : ""}>›</button></div>` : ""}
+            ${window.acts ? acts("crm", c, { sm: 1 }) : ""}
           </article>`;
         }).join("") || `<div class="col-empty">${s === "lead" ? "Add a contact to start." : "Drop a card here."}</div>`}</div>
       </div>`;
@@ -1522,11 +1641,12 @@ function renderCrm() {
       return `<tr data-id="${c.id}"><td class="got">${gotDate(c) ? shortDate(fromIso(gotDate(c))) + " " + fromIso(gotDate(c)).getFullYear() : "–"}</td>
         <td class="nm">${esc(c.name)} ${c.ex ? '<span class="tag-ex">Example</span>' : ""}</td>
         <td><span class="pill ${STAGE_PILL[c.stage]}">${stageName(c.stage)}</span></td>
-        <td>${esc(c.source || "")}</td><td class="out">${esc(c.phone || "–")}</td>
+        <td>${esc(c.source || "")}</td><td class="out">${esc(c.phone || "–")}${window.acts ? acts("crm", c, { mini: 1 }) : ""}</td>
         <td>${d ? `<span class="due ${d.cls}">${d.text}</span>` : "–"}</td>
         <td class="notes"><textarea class="note-in" rows="1" data-note="${c.id}" aria-label="Notes for ${esc(c.name)}" placeholder="Add lead details">${esc(c.notes || "")}</textarea></td></tr>`;
     }).join("") : `<tr><td colspan="7" class="muted">No contacts match.</td></tr>`;
   }
+  if (window.ocReady) { renderToday(); renderScore(); }
 }
 
 // ---------------- Conversion calculator ----------------
@@ -1644,7 +1764,7 @@ function renderConv() {
 
 // ---------------- Backup ----------------
 $("copyBackup").addEventListener("click", () => {
-  const text = JSON.stringify({ app: "goal-target-tracker", v: 1, saved: new Date().toISOString(), plan, logs, crm, rec });
+  const text = JSON.stringify({ app: "goal-target-tracker", v: 1, saved: new Date().toISOString(), plan, logs, crm, rec, team, tpl, prof });
   const out = $("backupOut");
   const showText = () => { out.hidden = false; out.value = text; out.focus(); out.select(); $("backupState").textContent = "Select all of the text below and copy it somewhere safe, like your Notes app."; };
   if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1662,6 +1782,9 @@ $("doRestore").addEventListener("click", () => {
   logs = data.logs || {}; crm = Array.isArray(data.crm) ? data.crm : [];
   savePlan(); store(LKEY, logs); saveCrm();
   if (Array.isArray(data.rec)) { rec = data.rec; saveRec(); }
+  if (Array.isArray(data.team)) { team = data.team; store(TKEY, team); }
+  if (data.tpl) { tpl = fixTpl(data.tpl); store(TPKEY, tpl); }
+  if (data.prof) { prof = data.prof; store(PRKEY, prof); }
   draft = null;
   b.classList.remove("armed"); b.textContent = "Replace my data with this backup";
   $("restoreBox").hidden = true; $("restoreText").value = "";
@@ -1712,7 +1835,7 @@ function buildRec() {
   $("rForm").addEventListener("submit", e => { e.preventDefault(); saveRecruit(); });
   $("rSave").addEventListener("click", saveRecruit);
   $("rForm").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); saveRecruit(); } });
-  $("rClose").addEventListener("click", () => $("rdlg").close());
+  $("rdClose").addEventListener("click", () => $("rdlg").close());
   $("rCancel").addEventListener("click", () => $("rdlg").close());
   $("rDelete").addEventListener("click", () => {
     if (!rEditing) return;
@@ -1729,6 +1852,7 @@ function openRecruit(id) {
   $("rName").value = r.name || ""; $("rPhone").value = r.phone || ""; $("rGot").value = r.created || todayIso();
   $("rStage").value = r.stage || "prospect"; $("rSource").value = r.source || ""; $("rNow").value = r.now || "";
   $("rNext").value = r.next || ""; $("rNextWhat").value = r.nextWhat || ""; $("rNotes").value = r.notes || "";
+  $("rBday").value = r.bday || ""; $("rActs").innerHTML = rEditing && window.acts ? acts("rec", r) : "";
   $("rNameErr").hidden = true; $("rDelete").hidden = !rEditing;
   $("rDelete").classList.remove("armed"); $("rDelete").textContent = "Delete recruit";
   $("rdlg").showModal(); $("rName").focus();
@@ -1737,7 +1861,7 @@ function saveRecruit() {
   const name = $("rName").value.trim();
   if (!name) { $("rNameErr").hidden = false; $("rName").focus(); return; }
   const isNew = !rEditing, r = rEditing || { id: uid() };
-  Object.assign(r, { name, phone: $("rPhone").value.trim(), created: $("rGot").value || todayIso(), stage: $("rStage").value, source: $("rSource").value, now: $("rNow").value.trim(), next: $("rNext").value, nextWhat: $("rNextWhat").value.trim(), notes: $("rNotes").value });
+  Object.assign(r, { name, phone: $("rPhone").value.trim(), created: $("rGot").value || todayIso(), stage: $("rStage").value, source: $("rSource").value, now: $("rNow").value.trim(), next: $("rNext").value, nextWhat: $("rNextWhat").value.trim(), notes: $("rNotes").value, bday: $("rBday").value });
   if (isNew) rec.unshift(r);
   saveRec(); $("rdlg").close(); renderRec(); toast(isNew ? "Recruit added." : "Recruit updated.");
 }
@@ -1769,18 +1893,20 @@ function renderRec() {
       <td class="nm">${esc(r.name)}</td>
       <td><select class="inp" data-rstage="${r.id}" aria-label="Stage for ${esc(r.name)}">${RSTAGES.map(([v, l]) => `<option value="${v}"${v === r.stage ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></td>
       <td>${esc(r.source || "–")}</td>
-      <td class="num">${r.phone ? (wa ? `<a href="${wa}" target="_blank" rel="noopener">${esc(r.phone)}</a>` : esc(r.phone)) : "–"}</td>
+      <td class="num">${r.phone ? (wa ? `<a href="${wa}" target="_blank" rel="noopener">${esc(r.phone)}</a>` : esc(r.phone)) : "–"}${window.acts ? acts("rec", r, { mini: 1 }) : ""}</td>
       <td>${d ? `<span class="due ${d.cls}">${d.text}</span>${r.nextWhat ? `<br><small class="muted">${esc(r.nextWhat)}</small>` : ""}` : "–"}</td>
       <td class="notes"><textarea class="rnote" rows="1" data-rnote="${r.id}" aria-label="Notes for ${esc(r.name)}" placeholder="Add notes">${esc(r.notes || "")}</textarea></td></tr>`;
   }).join("") : `<tr><td colspan="7" class="muted">${rec.length ? "No recruits match." : "No recruits yet. Tap “+ Add recruit” to add your first one."}</td></tr>`;
+  if (window.ocReady) { renderRBoard(); renderToday(); }
 }
 
 // ---------------- Tabs ----------------
-const TABS = ["targets", "conversion", "daily", "crm", "recruit"];
+const TABS = ["targets", "conversion", "daily", "crm", "recruit", "team", "templates", "score"];
 function showTab(id) {
   if (!TABS.includes(id)) id = "crm"; // CRM is the first tab, so it opens by default
   document.querySelectorAll("[role=tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === id));
   document.querySelectorAll(".tab-panel").forEach(p => { p.hidden = p.id !== id; });
+  if (window.ocReady) { renderToday(); if (id === "score") renderScore(); }
 }
 document.querySelector(".tabs").addEventListener("click", e => {
   const b = e.target.closest("[role=tab]"); if (!b) return;
@@ -1794,13 +1920,14 @@ renderTargets(); renderConv(); renderDaily(); renderCrm(); renderRec();
 showTab(location.hash.slice(1));
 // Contacts that changed on another device while a contact was open are applied when the dialog closes.
 function applyDeferredCrm() {
-  const k = "gtt-crm-v1";
-  if (k in deferredRemote) { const v = deferredRemote[k]; delete deferredRemote[k]; if (pendingCloud[k] == null && !cloudWriting[k]) { applyRemote(k, v); renderAll(); } }
+  for (const k of ["gtt-crm-v1", TKEY]) if (k in deferredRemote) { const v = deferredRemote[k]; delete deferredRemote[k]; if (pendingCloud[k] == null && !cloudWriting[k]) { applyRemote(k, v); renderAll(); } }
 }
 $("dlg").addEventListener("close", applyDeferredCrm);
 // Same for a note being typed in the list: wait until the box loses focus.
 $("listRows").addEventListener("focusout", e => { if (e.target.closest(".note-in")) setTimeout(applyDeferredCrm, 0); });
-initSync();
 </script>
+<script src="templates.js"></script>
+<script src="oneclick.js"></script>
+<script>if (!window.ocReady) initSync(); // oneclick.js starts the sync itself; this is the fallback if it didn't load</script>
 
 </body></html>
