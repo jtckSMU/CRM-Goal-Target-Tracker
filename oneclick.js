@@ -394,9 +394,11 @@ function renderTeam() {
   $("tmCount").textContent = team.length ? `${team.length} ${team.length === 1 ? "person" : "people"}` : "Add your team to keep their birthdays and numbers one tap away.";
   $("tmBdays").hidden = !bd.length;
   $("tmBdays").innerHTML = `<h3>Birthdays coming up</h3>` + bd.map(({ k, p, i }) => `<div class="bday-row"><div><b>${esc(p.name)}</b>${i.age ? ` turns ${i.age}` : ""}<br><span class="muted">${shortDate(i.date)} · ${i.days === 0 ? "today" : i.days === 1 ? "tomorrow" : `in ${i.days} days`} · ${KIND[k]}</span></div><div class="acts"><button type="button" class="act out" data-act="bmsg" data-k="${k}" data-id="${esc(p.id)}">Wish them</button><button type="button" class="act" data-act="card" data-k="${k}" data-id="${esc(p.id)}">Birthday card</button></div></div>`).join("");
+  const typed = [...$("tmGrid").querySelectorAll(".abx")].map(b => [b.dataset.id, b.querySelector(".ab-t").value, b.querySelector(".ab-k").value, document.activeElement === b.querySelector(".ab-t")]); // keep half-typed entries when the cards redraw
   $("tmGrid").innerHTML = L.map(p => { const b = bdayInfo(p);
     return `<article class="mate"><div class="mate-pic">${/^data:image\//.test(p.photo || "") ? `<img src="${esc(p.photo)}" alt="">` : esc(initials(p.name))}${b && b.days === 0 ? "<em>Birthday today</em>" : p.joined && dayDiff(p.joined) > 0 ? "<em>Joining</em>" : ""}</div><div class="mate-body"><div><h3><button type="button" class="namebtn" data-act="open" data-k="team" data-id="${esc(p.id)}">${esc(p.name)}</button></h3><p class="role">${esc(p.role || "")}</p></div>
-      <dl>${p.joined ? `<dt>Joined</dt><dd>${shortDate(fromIso(p.joined))} ${fromIso(p.joined).getFullYear()} · ${since(p.joined)}</dd>` : ""}${b ? `<dt>Birthday</dt><dd>${shortDate(b.date)} · ${b.days ? `in ${b.days} days` : "today"}</dd>` : ""}${p.cea ? `<dt>CEA</dt><dd>${esc(p.cea)}</dd>` : ""}${p.phone ? `<dt>Mobile</dt><dd>${esc(p.phone)}</dd>` : ""}${p.email ? `<dt class="long">Email</dt><dd class="long"><a href="mailto:${esc(p.email)}" data-act="mail" data-k="team" data-id="${esc(p.id)}">${esc(p.email)}</a></dd>` : ""}${p.address ? `<dt class="long">Address</dt><dd class="long">${esc(p.address)}</dd>` : ""}</dl><div class="mate-act"><b>Latest activity</b>${(p.hist || []).map((x, i) => ({ ...x, i })).sort(newest).slice(0, 2).map(x => `<p><span class="muted">${shortDate(fromIso(x.d))}</span> ${esc(x.t)}</p>`).join("") || `<p class="muted">Nothing yet</p>`}<button type="button" class="linkbtn" data-act="open" data-k="team" data-id="${esc(p.id)}">Add or view activity</button></div>${acts("team", p, { sm: 1 })}</div></article>`; }).join("") || `<p class="empty">No one here yet. When a recruit reaches Joined, one tap on the board adds them.</p>`;
+      <dl>${p.joined ? `<dt>Joined</dt><dd>${shortDate(fromIso(p.joined))} ${fromIso(p.joined).getFullYear()} · ${since(p.joined)}</dd>` : ""}${b ? `<dt>Birthday</dt><dd>${shortDate(b.date)} · ${b.days ? `in ${b.days} days` : "today"}</dd>` : ""}${p.cea ? `<dt>CEA</dt><dd>${esc(p.cea)}</dd>` : ""}${p.phone ? `<dt>Mobile</dt><dd>${esc(p.phone)}</dd>` : ""}${p.email ? `<dt class="long">Email</dt><dd class="long"><a href="mailto:${esc(p.email)}" data-act="mail" data-k="team" data-id="${esc(p.id)}">${esc(p.email)}</a></dd>` : ""}${p.address ? `<dt class="long">Address</dt><dd class="long">${esc(p.address)}</dd>` : ""}</dl><div class="mate-act abx" data-k="team" data-id="${esc(p.id)}"><b>Activity</b>${quickAct("team", p)}${(p.hist || []).map((x, i) => ({ ...x, i })).sort(newest).slice(0, 2).map(x => `<p><span class="muted">${shortDate(fromIso(x.d))}</span> ${esc(x.t)}</p>`).join("") || `<p class="muted">Nothing yet</p>`}<button type="button" class="linkbtn" data-act="open" data-k="team" data-id="${esc(p.id)}">View, edit or remove</button></div>${acts("team", p, { sm: 1 })}</div></article>`; }).join("") || `<p class="empty">No one here yet. When a recruit reaches Joined, one tap on the board adds them.</p>`;
+  typed.forEach(([id, t, k, f]) => { const b = [...$("tmGrid").querySelectorAll(".abx")].find(x => x.dataset.id === id); if (b) { b.querySelector(".ab-t").value = t; b.querySelector(".ab-k").value = k; if (f) b.querySelector(".ab-t").focus(); } });
 }
 function openMate(id) {
   tEd = id ? person("team", id) : null; const p = tEd || {}; tPhoto = p.photo || "";
@@ -532,30 +534,50 @@ function allActivity() {
   act.forEach((x, i) => out.push({ ...x, i }));
   return out.sort(newest);
 }
-// The activity box inside a recruit's or team member's window: type an entry, or let the app add it.
+// The activity box inside every client's, recruit's and team member's window: type an entry, or let the app add it.
 const LOGAS = [["", "Note"], ["sent", "Message"], ["spoke", "Call"], ["met", "Meeting"], ["coach", "Coaching / training"]];
-const histRows = p => (p.hist || []).map((x, i) => ({ ...x, i })).sort(newest).map(x => `<div><time>${shortDate(fromIso(x.d))}${timeOf(x) ? ", " + timeOf(x) : ""}</time><span>${esc(x.t)}</span><button type="button" class="ab-x" data-abdel="${x.i}" aria-label="Remove: ${esc(x.t)}">×</button></div>`).join("") || '<span class="muted">No activity yet.</span>';
-const actBox = (k, p) => `<div class="actbox" data-k="${k}" data-id="${esc(p.id)}"><h3>Activity</h3><p class="muted">Type it in here. Messages, calls and changes made in this app are added for you.</p>
-  <div class="ab-new"><input class="inp ab-t" placeholder="What happened?" aria-label="What happened" autocomplete="off"><select class="inp ab-k" aria-label="Type of activity">${LOGAS.filter(([v]) => k === "team" || v !== "coach").map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select><input class="inp ab-d" type="date" value="${todayIso()}" max="${todayIso()}" aria-label="Date"><button type="button" class="btn primary ab-add">Add</button></div>
+const histRow = x => `<div data-hrow="${x.i}"><time>${shortDate(fromIso(x.d))}${timeOf(x) ? ", " + timeOf(x) : ""}</time><span>${esc(x.t)}</span><button type="button" class="ab-x ab-e" data-abedit="${x.i}" aria-label="Edit: ${esc(x.t)}">Edit</button><button type="button" class="ab-x" data-abdel="${x.i}" aria-label="Remove: ${esc(x.t)}">Remove</button></div>`;
+const histRows = p => (p.hist || []).map((x, i) => ({ ...x, i })).sort(newest).map(histRow).join("") || '<span class="muted">No activity yet.</span>';
+const logOpts = k => LOGAS.filter(([v]) => k === "team" || v !== "coach").map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+// The short field on a team card: always dated today.
+const quickAct = (k, p) => `<div class="ab-quick"><input class="inp ab-t" placeholder="What happened?" aria-label="Activity with ${esc(p.name)}" autocomplete="off"><select class="inp ab-k" aria-label="Type of activity">${logOpts(k)}</select><button type="button" class="btn primary ab-add">Add</button></div><p class="err ab-err" role="alert" hidden></p>`;
+const actBox = (k, p) => `<div class="actbox abx" data-k="${k}" data-id="${esc(p.id)}"><h3>Activity</h3><p class="muted">Type it in here. Messages, calls and changes made in this app are added for you.</p>
+  <div class="ab-new"><input class="inp ab-t" placeholder="What happened?" aria-label="What happened" autocomplete="off"><select class="inp ab-k" aria-label="Type of activity">${logOpts(k)}</select><input class="inp ab-d" type="date" value="${todayIso()}" max="${todayIso()}" aria-label="Date"><button type="button" class="btn primary ab-add">Add</button></div>
   <p class="err ab-err" role="alert" hidden></p><div class="hist">${histRows(p)}</div></div>`;
 function drawActBoxes(k) { document.querySelectorAll(`dialog[open] .actbox[data-k="${k}"]`).forEach(b => { const p = person(k, b.dataset.id); if (p) b.querySelector(".hist").innerHTML = histRows(p); }); }
 function addAct(box) {
   const { k, id } = box.dataset, p = person(k, id); if (!p) return;
   const t = box.querySelector(".ab-t"), kk = box.querySelector(".ab-k").value, d = box.querySelector(".ab-d"), err = box.querySelector(".ab-err"), txt = t.value.trim();
-  const bad = !txt && !kk ? "Type what happened first." : !d.value || d.value > todayIso() ? "Pick today or an earlier date." : "";
+  const day = d ? d.value : todayIso(), bad = !txt && !kk ? "Type what happened first." : !day || day > todayIso() ? "Pick today or an earlier date." : "";
   err.hidden = !bad; err.textContent = bad; if (bad) return;
   const l = { sent: "Message sent", spoke: "Spoke", met: "Met", coach: "Coaching" }[kk];
   if (kk) dropOpen(p);
-  p.hist = [...(p.hist || []), { d: d.value, ...(kk ? { k: kk } : {}), t: l ? l + (txt ? ": " + txt : "") : txt }];
-  t.value = ""; d.value = todayIso(); saveKind(k);
+  p.hist = [...(p.hist || []), { d: day, ...(kk ? { k: kk } : {}), t: l ? l + (txt ? ": " + txt : "") : txt }];
+  t.value = ""; box.querySelector(".ab-k").value = ""; if (d) d.value = todayIso(); saveKind(k);
+  if (!d) toast(`Logged for ${p.name}.`);
+}
+function editAct(b) {
+  const { k, id } = b.closest(".abx").dataset, p = person(k, id), i = +b.dataset.abedit, x = p && p.hist[i]; if (!x) return;
+  const row = b.closest("[data-hrow]"); row.className = "ab-edit";
+  row.innerHTML = `<input class="inp ab-et" value="${esc(x.t)}" aria-label="Activity" autocomplete="off"><input class="inp ab-ed" type="date" value="${esc(x.d)}" max="${todayIso()}" aria-label="Date"><button type="button" class="btn primary" data-absave="${i}">Save</button><button type="button" class="btn" data-abcancel>Cancel</button><p class="err" role="alert" hidden></p>`;
+  row.querySelector(".ab-et").focus();
+}
+function saveAct(row) {
+  const { k, id } = row.closest(".abx").dataset, p = person(k, id), x = p && p.hist[+row.dataset.hrow]; if (!x) return;
+  const t = row.querySelector(".ab-et").value.trim(), d = row.querySelector(".ab-ed").value, err = row.querySelector(".err");
+  err.textContent = !t ? "Type what happened, or cancel and use Remove." : !d || d > todayIso() ? "Pick today or an earlier date." : ""; err.hidden = !err.textContent; if (!err.hidden) return;
+  if (d !== x.d) delete x.at; x.t = t; x.d = d; saveKind(k); // the old time no longer applies on another day
 }
 function delAct(b) {
   if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Remove?"; return; }
-  const { k, id } = b.closest(".actbox").dataset, p = person(k, id); if (!p) return;
+  const { k, id } = b.closest(".abx").dataset, p = person(k, id); if (!p) return;
   p.hist = p.hist.filter((x, i) => i !== +b.dataset.abdel); saveKind(k);
 }
-document.addEventListener("click", e => { const a = e.target.closest(".ab-add"), x = e.target.closest("[data-abdel]"); if (a) addAct(a.closest(".actbox")); else if (x) delAct(x); });
-document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.closest(".ab-t, .ab-d")) { e.preventDefault(); e.stopPropagation(); addAct(e.target.closest(".actbox")); } }, true); // before the form's own Enter-to-save
+document.addEventListener("click", e => { const a = e.target.closest(".ab-add"), x = e.target.closest("[data-abdel]"); if (a) addAct(a.closest(".abx")); else if (x) delAct(x);
+  const b = e.target.closest("[data-abedit],[data-absave],[data-abcancel]"); if (!b) return;
+  if ("abedit" in b.dataset) editAct(b); else if ("absave" in b.dataset) saveAct(b.closest("[data-hrow]")); else { const { k, id } = b.closest(".abx").dataset; b.closest(".hist").innerHTML = histRows(person(k, id)); } });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.closest(".ab-et, .ab-ed")) { e.preventDefault(); e.stopPropagation(); saveAct(e.target.closest("[data-hrow]")); }
+  else if (e.key === "Enter" && e.target.closest(".ab-t, .ab-d")) { e.preventDefault(); e.stopPropagation(); addAct(e.target.closest(".abx")); } }, true); // before the form's own Enter-to-save
 let acWho = "all", acCap = 60;
 function renderActivity() {
   const all = allActivity(), T = todayIso(), [w0, w1] = periodRange("week").map(iso), wk = all.filter(x => x.d >= w0 && x.d <= w1), n = t => wk.filter(x => typeOf(x) === t && x.k !== "open").length;

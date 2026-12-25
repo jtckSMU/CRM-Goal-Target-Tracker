@@ -315,8 +315,6 @@ dialog::backdrop { background: var(--shade); }
 .wa { font-size: 13px; }
 .hist { display: grid; gap: 6px; max-height: 180px; overflow-y: auto; font-size: 13px; }
 .hist div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 8px; align-items: center; }
-.hdate { border: 1px solid transparent; background: transparent; color: var(--muted); font: 12px var(--f-mono); padding: 2px 4px; border-radius: 6px; width: 100%; cursor: pointer; }
-.hdate:hover, .hdate:focus { border-color: var(--line); background: var(--surface); color: var(--ink); outline: none; }
 .hist time { color: var(--muted); font-family: var(--f-mono); font-size: 12px; }
 .dlg-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
 
@@ -714,13 +712,7 @@ dialog::backdrop { background: var(--shade); }
     </div>
     <div id="histBox">
       <div id="cActs" style="margin-bottom:16px"></div>
-      <h3>Activity</h3>
-      <div class="row" style="margin:8px 0 10px">
-        <input class="inp" type="date" id="cLogDate" style="flex:0 0 160px;width:auto" aria-label="Date of this activity">
-        <input class="inp" id="cLog" placeholder="Log a call, viewing or message" style="flex:1 1 220px;width:auto" autocomplete="off">
-        <button class="btn" type="button" id="cLogAdd">Add</button>
-      </div>
-      <div class="hist" id="cHist"></div>
+      <div id="cBox"></div>
     </div>
     <div class="dlg-foot">
       <button class="btn danger" type="button" id="cDelete">Delete contact</button>
@@ -1448,13 +1440,6 @@ function buildCrm() {
   $("cSave").addEventListener("click", saveContact);
   $("cForm").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("input") && !e.target.closest("#histBox")) { e.preventDefault(); saveContact(); } });
   $("cPhone").addEventListener("input", renderWa);
-  $("cLogAdd").addEventListener("click", addLogNote);
-  $("cHist").addEventListener("change", e => {
-    const t = e.target.closest(".hdate"); if (!t || !editing || !t.value) return;
-    const x = (editing.hist || [])[+t.dataset.hi]; if (!x) return;
-    x.d = t.value; saveCrm(); renderHist(editing); renderCrm(); toast("Date updated.");
-  });
-  $("cLog").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addLogNote(); } });
   $("cDelete").addEventListener("click", () => {
     const b = $("cDelete");
     if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Click again to delete"; return; }
@@ -1489,21 +1474,9 @@ function openContact(id) {
   $("histBox").hidden = !editing;
   $("cBday").value = c.bday || ""; $("cConsent").value = c.consent || ""; $("cHot").checked = !!c.hot;
   $("cActs").innerHTML = editing && window.acts ? acts("crm", c) : "";
-  $("cLog").value = "";
-  $("cLogDate").value = todayIso();
-  renderHist(c); renderWa();
+  $("cBox").innerHTML = editing && window.acts ? actBox("crm", c) : ""; renderWa();
   $("dlg").showModal();
   if (!editing) $("cName").focus();
-}
-function renderHist(c) {
-  // Newest first; each date is editable (tap it to change), keeping the entry's index in c.hist.
-  const h = (c.hist || []).map((x, i) => ({ ...x, i })).sort((a, b) => a.d === b.d ? b.i - a.i : a.d < b.d ? 1 : -1);
-  $("cHist").innerHTML = h.length ? h.map(x => `<div><input type="date" class="hdate" data-hi="${x.i}" value="${esc(x.d)}" aria-label="Date of: ${esc(x.t)}"><span>${esc(x.t)}</span></div>`).join("") : `<span class="muted">No activity yet.</span>`;
-}
-function addLogNote() {
-  const t = $("cLog").value.trim(); if (!t || !editing) return;
-  editing.hist = [...(editing.hist || []), { d: $("cLogDate").value || todayIso(), t }];
-  saveCrm(); $("cLog").value = ""; $("cLogDate").value = todayIso(); renderHist(editing); renderCrm();
 }
 function saveContact() {
   const name = $("cName").value.trim();
