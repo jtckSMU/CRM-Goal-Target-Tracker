@@ -237,9 +237,10 @@ function openMsg(k, id, tid) {
   drawMsg(true); if (!$("mdlg").open) $("mdlg").showModal(); $("mdlg").scrollTop = 0;
 }
 const fieldsIn = t => [...new Set((t.match(/\{(\w+)\}/g) || []).map(x => x.slice(1, -1)))].filter(f => FIELDS[f]);
+const sysWords = (pr, zh) => ({ me: pr.call, agency: pr.agency, cea: pr.cea, intro: zh ? `我是 ${pr.agency} 的 ${pr.call}${pr.cea ? `（CEA 注册号 ${pr.cea}）` : ""}` : `${pr.call} from ${pr.agency} here${pr.cea ? ` (CEA Reg. No. ${pr.cea})` : ""}` });
 function msgText() {
   const t = findTpl(mc.t), v = t.v[mc.v], pr = P(), src = (mc.zh && v[2]) || v[1];
-  const sys = { me: pr.call, agency: pr.agency, cea: pr.cea, intro: mc.zh ? `我是 ${pr.agency} 的 ${pr.call}${pr.cea ? `（CEA 注册号 ${pr.cea}）` : ""}` : `${pr.call} from ${pr.agency} here${pr.cea ? ` (CEA Reg. No. ${pr.cea})` : ""}` };
+  const sys = sysWords(pr, mc.zh);
   let s = src.replace(/\{(\w+)\}/g, (m, f) => f in sys ? sys[f] : FIELDS[f] ? (mc.vals[f] || "").trim() || `[${FIELDS[f][0]}]` : m);
   const line = $("mLine").value.trim(); if (line) s += "\n" + line;
   if (pr.sign && canSign(t)) s += "\n\n" + (pr.sig || autoSig(pr));
@@ -322,7 +323,7 @@ function saveQuick(reply) {
 // ---------------- Search ----------------
 function drawSearch() {
   const q = $("sq").value.trim().toLowerCase(), ph = q.replace(/\D/g, "");
-  const hit = p => [p.name, p.prop, p.notes, p.role, p.cea, p.source].some(x => String(x || "").toLowerCase().includes(q)) || (ph.length >= 3 && String(p.phone || "").replace(/\D/g, "").includes(ph));
+  const hit = p => [p.name, p.prop, p.notes, p.role, p.cea, p.source, p.email, p.address].some(x => String(x || "").toLowerCase().includes(q)) || (ph.length >= 3 && String(p.phone || "").replace(/\D/g, "").includes(ph));
   const res = q ? [...crm.map(p => ["crm", p]), ...rec.map(p => ["rec", p]), ...team.map(p => ["team", p])].filter(([, p]) => hit(p)).slice(0, 12) : [];
   $("sRes").innerHTML = res.map(([k, p]) => `<div class="ritem" style="grid-template-columns:minmax(0,1fr)"><div><button type="button" class="namebtn" data-act="open" data-k="${k}" data-id="${esc(p.id)}">${esc(p.name)}</button>${exTag(p)}<p>${esc([KIND[k], stageOf(k, p), p.prop || p.phone].filter(Boolean).join(" · "))}</p></div>${acts(k, p, { sm: 1 })}</div>`).join("") || `<p class="empty">${q ? "No one matches that." : "Type a name, phone number, property or note."}</p>`;
 }
@@ -391,12 +392,12 @@ function renderTeam() {
   $("tmBdays").innerHTML = `<h3>Birthdays coming up</h3>` + bd.map(({ k, p, i }) => `<div class="bday-row"><div><b>${esc(p.name)}</b>${i.age ? ` turns ${i.age}` : ""}<br><span class="muted">${shortDate(i.date)} · ${i.days === 0 ? "today" : i.days === 1 ? "tomorrow" : `in ${i.days} days`} · ${KIND[k]}</span></div><div class="acts"><button type="button" class="act out" data-act="bmsg" data-k="${k}" data-id="${esc(p.id)}">Wish them</button><button type="button" class="act" data-act="card" data-k="${k}" data-id="${esc(p.id)}">Birthday card</button></div></div>`).join("");
   $("tmGrid").innerHTML = L.map(p => { const b = bdayInfo(p);
     return `<article class="mate"><div class="mate-pic">${/^data:image\//.test(p.photo || "") ? `<img src="${esc(p.photo)}" alt="">` : esc(initials(p.name))}${b && b.days === 0 ? "<em>Birthday today</em>" : p.joined && dayDiff(p.joined) > 0 ? "<em>Joining</em>" : ""}</div><div class="mate-body"><div><h3><button type="button" class="namebtn" data-act="open" data-k="team" data-id="${esc(p.id)}">${esc(p.name)}</button></h3><p class="role">${esc(p.role || "")}</p></div>
-      <dl>${p.joined ? `<dt>Joined</dt><dd>${shortDate(fromIso(p.joined))} ${fromIso(p.joined).getFullYear()} · ${since(p.joined)}</dd>` : ""}${b ? `<dt>Birthday</dt><dd>${shortDate(b.date)} · ${b.days ? `in ${b.days} days` : "today"}</dd>` : ""}${p.cea ? `<dt>CEA</dt><dd>${esc(p.cea)}</dd>` : ""}${p.phone ? `<dt>Mobile</dt><dd>${esc(p.phone)}</dd>` : ""}</dl>${acts("team", p, { sm: 1 })}</div></article>`; }).join("") || `<p class="empty">No one here yet. When a recruit reaches Joined, one tap on the board adds them.</p>`;
+      <dl>${p.joined ? `<dt>Joined</dt><dd>${shortDate(fromIso(p.joined))} ${fromIso(p.joined).getFullYear()} · ${since(p.joined)}</dd>` : ""}${b ? `<dt>Birthday</dt><dd>${shortDate(b.date)} · ${b.days ? `in ${b.days} days` : "today"}</dd>` : ""}${p.cea ? `<dt>CEA</dt><dd>${esc(p.cea)}</dd>` : ""}${p.phone ? `<dt>Mobile</dt><dd>${esc(p.phone)}</dd>` : ""}${p.email ? `<dt class="long">Email</dt><dd class="long"><a href="mailto:${esc(p.email)}">${esc(p.email)}</a></dd>` : ""}${p.address ? `<dt class="long">Address</dt><dd class="long">${esc(p.address)}</dd>` : ""}</dl>${acts("team", p, { sm: 1 })}</div></article>`; }).join("") || `<p class="empty">No one here yet. When a recruit reaches Joined, one tap on the board adds them.</p>`;
 }
 function openMate(id) {
   tEd = id ? person("team", id) : null; const p = tEd || {}; tPhoto = p.photo || "";
   $("tmTitle").textContent = tEd ? p.name : "New team member"; $("tmErr").hidden = true;
-  [["tmName", "name"], ["tmRole", "role"], ["tmPhone", "phone"], ["tmCea", "cea"], ["tmJoined", "joined"], ["tmBday", "bday"], ["tmNotes", "notes"]].forEach(([i, f]) => { $(i).value = p[f] || ""; });
+  [["tmName", "name"], ["tmRole", "role"], ["tmPhone", "phone"], ["tmCea", "cea"], ["tmJoined", "joined"], ["tmBday", "bday"], ["tmNotes", "notes"], ["tmEmail", "email"], ["tmAddr", "address"]].forEach(([i, f]) => { $(i).value = p[f] || ""; });
   $("tmDel").hidden = !tEd; $("tmDel").classList.remove("armed"); $("tmDel").textContent = "Remove"; drawPhoto();
   $("tmHist").textContent = (p.hist || []).slice(-5).reverse().map(h => `${shortDate(fromIso(h.d))}: ${h.t}`).join(" · "); $("tmdlg").showModal();
 }
@@ -409,7 +410,7 @@ function pickPhoto(file) { // shrink to a small portrait (about 15 KB) so the wh
 function saveMate() {
   const name = $("tmName").value.trim(); if (!name) { $("tmErr").hidden = false; $("tmErr").textContent = "Enter a name."; return; }
   const p = tEd || { id: uid(), hist: [] };
-  Object.assign(p, { name, role: $("tmRole").value.trim(), phone: $("tmPhone").value.trim(), cea: $("tmCea").value.trim(), joined: $("tmJoined").value, bday: $("tmBday").value, notes: $("tmNotes").value.trim(), photo: tPhoto });
+  Object.assign(p, { name, role: $("tmRole").value.trim(), phone: $("tmPhone").value.trim(), cea: $("tmCea").value.trim(), joined: $("tmJoined").value, bday: $("tmBday").value, notes: $("tmNotes").value.trim(), email: $("tmEmail").value.trim(), address: $("tmAddr").value.trim(), photo: tPhoto });
   if (!tEd) team.push(p); $("tmdlg").close(); saveKind("team"); toast(`Saved ${name}.`);
 }
 
@@ -421,7 +422,7 @@ function renderTpl() {
   const gone = [...TEMPLATES, ...tpl.custom].filter(t => tpl.hidden.includes(t.id)).length;
   $("tpGone").hidden = !gone; $("tpGoneN").textContent = `${gone} removed.`;
   $("tpCats").innerHTML = [["all", ["All"]], ...Object.entries(CATS)].map(([c, [n]]) => `<button type="button" class="chip" data-c="${c}" aria-pressed="${c === tpCat}">${n.split(" · ")[0]}</button>`).join("");
-  $("tpList").innerHTML = L.map(t => `<div class="tpl-row"><div><h3>${esc(t.name)}</h3><p>${esc(t.when)}</p><span class="pill ${CATS[t.cat][1]}">${CATS[t.cat][0]}</span> <span class="muted">${t.v.length} version${t.v.length > 1 ? "s" : ""}${t.edited ? " · edited by you" : ""}</span></div><div class="acts"><button type="button" class="act out" data-use="${esc(t.id)}">Use</button><button type="button" class="act" data-edit="${esc(t.id)}">Edit</button><button type="button" class="act rm" data-rm="${esc(t.id)}" aria-label="Remove ${esc(t.name)}">Remove</button></div></div>`).join("") || `<p class="empty">No template matches.</p>`;
+  $("tpList").innerHTML = L.map(t => `<div class="tpl-row"><div><h3>${esc(t.name)}</h3><p>${esc(t.when)}</p><span class="pill ${CATS[t.cat][1]}">${CATS[t.cat][0]}</span> <span class="muted">${t.v.length} version${t.v.length > 1 ? "s" : ""}${t.edited ? " · edited by you" : ""}</span></div><div class="acts"><button type="button" class="act out" data-use="${esc(t.id)}">Use</button><button type="button" class="act" data-view="${esc(t.id)}">View</button><button type="button" class="act" data-edit="${esc(t.id)}">Edit</button><button type="button" class="act rm" data-rm="${esc(t.id)}" aria-label="Remove ${esc(t.name)}">Remove</button></div></div>`).join("") || `<p class="empty">No template matches.</p>`;
 }
 function openTplEdit(id) {
   tpEd = id ? clone(findTpl(id)) : { id: "", cat: "reply", name: "", when: "", v: [["Version 1", "Hi {name}, ", ""]] };
@@ -435,6 +436,16 @@ function saveTplEdit() {
   if (TEMPLATES.some(t => t.id === tpEd.id)) tpl.edits[tpEd.id] = d;
   else if (tpEd.id) tpl.custom = tpl.custom.map(t => t.id === tpEd.id ? { id: t.id, ...d } : t); else tpl.custom.push({ id: "c" + uid(), ...d });
   saveTpl(); $("tedlg").close(); renderTpl(); toast("Template saved.");
+}
+// View: every version of a template, to read or copy without choosing anyone.
+let tv = null;
+function openView(id) { const t = findTpl(id); if (!t) return; tv = { id, zh: false }; $("tvState").textContent = ""; drawView(); $("tvdlg").showModal(); $("tvdlg").scrollTop = 0; }
+function viewText(v) { const sys = sysWords(P(), tv.zh); return ((tv.zh && v[2]) || v[1]).replace(/\{(\w+)\}/g, (m, f) => f in sys ? sys[f] : FIELDS[f] ? `[${f === "name" ? "Name" : FIELDS[f][0]}]` : m); }
+function drawView() {
+  const t = findTpl(tv.id), zh = t.v.some(v => v[2]);
+  $("tvTitle").textContent = t.name; $("tvSub").textContent = [CATS[t.cat][0], t.when].filter(Boolean).join(" · ");
+  $("tvLang").innerHTML = `<button type="button" data-z="" aria-pressed="${!tv.zh}">EN</button><button type="button" data-z="1" aria-pressed="${tv.zh}"${zh ? "" : " disabled"}>中文</button>`;
+  $("tvBody").innerHTML = t.v.map((v, i) => `<section><div class="src-top"><h3>${esc(v[0])}</h3><button type="button" class="linkbtn" data-copy="${i}" aria-label="Copy ${esc(v[0])}">Copy</button></div><p class="quote view-msg">${esc(viewText(v))}</p>${tv.zh && !v[2] ? '<p class="consent">No Chinese version yet, so this is in English.</p>' : ""}</section>`).join("");
 }
 function removeTpl(id) {
   const t = findTpl(id); if (!t) return;
@@ -567,7 +578,10 @@ on("tmSort", "click", e => { const b = e.target.closest("[data-v]"); if (b) { ui
 on("tmFile", "change", e => { pickPhoto(e.target.files[0]); e.target.value = ""; }); on("tmPicDel", "click", () => { tPhoto = ""; drawPhoto(); });
 on("tmDel", "click", e => { const b = e.currentTarget; if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Click again to remove"; return; } const p = tEd; team = team.filter(x => x.id !== p.id); $("tmdlg").close(); saveKind("team"); lastUndo = { restore: () => { team.push(p); saveKind("team"); } }; toast(`Removed ${p.name}.`, true); });
 on("tpQ", "input", renderTpl); on("tpBack", "click", () => { tpl.hidden = []; saveTpl(); renderTpl(); toast("All templates are back."); }); on("tpNew", "click", () => openTplEdit("")); on("tpCats", "click", e => { const b = e.target.closest("[data-c]"); if (b) { tpCat = b.dataset.c; renderTpl(); } });
-on("tpList", "click", e => { const u = e.target.closest("[data-use]"), d = e.target.closest("[data-edit]"), x = e.target.closest("[data-rm]"); if (x) removeTpl(x.dataset.rm); else if (u) openPick(u.dataset.use); else if (d) openTplEdit(d.dataset.edit); }); on("pkQ", "input", drawPick);
+on("tpList", "click", e => { const u = e.target.closest("[data-use]"), d = e.target.closest("[data-edit]"), x = e.target.closest("[data-rm]"), w = e.target.closest("[data-view]"); if (w) openView(w.dataset.view); else if (x) removeTpl(x.dataset.rm); else if (u) openPick(u.dataset.use); else if (d) openTplEdit(d.dataset.edit); }); on("pkQ", "input", drawPick);
+on("tvLang", "click", e => { const b = e.target.closest("[data-z]"); if (b) { tv.zh = !!b.dataset.z; $("tvState").textContent = ""; drawView(); } });
+on("tvBody", "click", async e => { const b = e.target.closest("[data-copy]"); if (!b) return; try { await navigator.clipboard.writeText(viewText(findTpl(tv.id).v[+b.dataset.copy])); $("tvState").textContent = "Copied."; } catch (x) { $("tvState").textContent = "Copying is blocked here. Press and hold the message to copy it."; } });
+on("tvUse", "click", () => { $("tvdlg").close(); openPick(tv.id); }); on("tvEdit", "click", () => { $("tvdlg").close(); openTplEdit(tv.id); });
 on("teV", "input", e => { tpEd.v[+e.target.dataset.i][+e.target.dataset.j] = e.target.value; }); on("teAdd", "click", () => { tpEd.v.push([`Version ${tpEd.v.length + 1}`, "", ""]); drawTplV(); }); on("teSave", "click", saveTplEdit);
 on("teAlt", "click", () => { if (TEMPLATES.some(t => t.id === tpEd.id)) delete tpl.edits[tpEd.id]; else tpl.custom = tpl.custom.filter(t => t.id !== tpEd.id); saveTpl(); $("tedlg").close(); renderTpl(); toast("Done."); });
 on("gmOpen", "click", openGame); on("gmSave", "click", () => { const t = parseNum($("gmTarget").value); if (!t || !$("gmStart").value || !($("gmEnd").value > $("gmStart").value)) { $("gmErr").hidden = false; return; } prof.game = { metric: $("gmMetric").value, target: t, start: $("gmStart").value, end: $("gmEnd").value }; saveProf(); $("gmdlg").close(); renderScore(); });

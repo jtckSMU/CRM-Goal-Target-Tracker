@@ -45,3 +45,5 @@ h2 { font-size: 23px; }
 .botnav button[aria-current="true"] { border-top-color: var(--gold); }
 .act.rm { color: var(--danger); } .act.rm:hover { border-color: var(--danger); }
 @media (max-width: 640px) { .tpl-row { grid-template-columns: minmax(0, 1fr); } }
+.view-msg { white-space: pre-wrap; margin-top: 6px; font-size: 15px; overflow-wrap: anywhere; } .mate-body dd a { color: var(--accent); }
+.mate-body .long { grid-column: 1 / -1; text-align: left; } .mate-body dt.long { margin-top: 5px; }
